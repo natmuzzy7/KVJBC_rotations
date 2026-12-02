@@ -1,0 +1,2912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KVJBC Rotations — Dynamic Basketball Rotation Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .scoreboard-glow {
+      box-shadow: 0 6px 24px -4px rgba(15, 23, 42, 0.09);
+    }
+    .alert-glow-warn {
+      box-shadow: 0 8px 24px -4px rgba(217, 119, 6, 0.22);
+    }
+    .alert-glow-now {
+      box-shadow: 0 8px 26px -4px rgba(5, 150, 105, 0.28);
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-red-600 selection:text-white">
+
+  <!-- TOP STICKY SCOREBOARD & CONTROLS -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg text-white">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        
+        <!-- Left: Title, Roster Setup Button, Half Toggle & Utility Icons -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-red-600 border border-white/25 flex items-center justify-center text-white shadow-md shadow-red-600/30 shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4M12 3v18M3 12h18"></path>
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-sm sm:text-base font-black tracking-tight text-white leading-none">KVJBC ROTATIONS</h1>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold bg-red-600 text-white border border-red-500">KVJBC</span>
+              </div>
+              <p id="activeRosterSubtitle" class="text-[11px] font-medium text-slate-500 mt-0.5">9 Active • 5 Court / 4 Bench</p>
+            </div>
+          </div>
+
+          <!-- Action Buttons Group -->
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- Roster & Setup Drawer Trigger -->
+            <button onclick="openRosterDrawer()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white font-extrabold text-xs tracking-wide shadow-md shadow-red-600/30 border border-red-400/30 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>ROSTER & SETUP</span>
+            </button>
+
+            <!-- Half Switcher -->
+            <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700">
+              <button id="btnHalf1" onclick="switchHalf(1)" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all bg-red-600 text-white shadow shadow-red-600/30">
+                1H
+              </button>
+              <button id="btnHalf2" onclick="switchHalf(2)" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all text-slate-500 hover:text-white">
+                2H
+              </button>
+            </div>
+
+            <!-- Wake Lock Toggle -->
+            <button id="btnWakeLock" onclick="toggleWakeLock()" title="Keep Screen Awake" class="p-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+              </svg>
+            </button>
+
+            <!-- Mute Toggle -->
+            <button id="btnMute" onclick="toggleMute()" title="Toggle Whistle Alerts" class="p-2 rounded-xl bg-slate-800 border border-slate-700 text-emerald-400 hover:bg-slate-700 transition">
+              <svg id="iconSoundOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              </svg>
+              <svg id="iconSoundOff" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Main Game Clock, Wave Interval Selector & Start/Pause -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-center xl:justify-end gap-2 sm:gap-3 bg-slate-950/90 border border-slate-700/80 rounded-2xl px-3 py-2">
+          
+          <!-- Wave Interval Selector (3m / 4m / 5m) -->
+          <div class="flex flex-col items-start">
+            <span class="text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Rotation Cadence</span>
+            <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-700">
+              <button onclick="setWaveInterval(180)" id="waveBtn180" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-500 hover:text-white transition">3m</button>
+              <button onclick="setWaveInterval(240)" id="waveBtn240" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold bg-red-600 text-white transition">4m</button>
+              <button onclick="setWaveInterval(300)" id="waveBtn300" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-500 hover:text-white transition">5m</button>
+            </div>
+          </div>
+
+          <div class="h-8 w-px bg-slate-100 hidden sm:block"></div>
+
+          <!-- Clock Sync -20s -->
+          <button onclick="adjustClock(-20)" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-mono font-bold text-slate-100 border border-slate-600 transition">
+            -20s
+          </button>
+
+          <!-- Main Digital Scoreboard Clock -->
+          <div class="flex flex-col items-center px-1.5 min-w-[115px]">
+            <div id="clockDisplay" class="font-mono text-3xl sm:text-4xl font-extrabold tracking-wider text-white leading-none">
+              20:00
+            </div>
+            <div id="waveTimerDisplay" class="text-[11px] font-mono font-bold text-amber-400 mt-1">
+              ROTATION IN: 04:00
+            </div>
+          </div>
+
+          <!-- Clock Sync +20s -->
+          <button onclick="adjustClock(20)" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-mono font-bold text-slate-100 border border-slate-600 transition">
+            +20s
+          </button>
+
+          <div class="h-8 w-px bg-slate-100 hidden sm:block"></div>
+
+          <!-- Start / Pause -->
+          <button id="btnStartPause" onclick="toggleTimer()" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm tracking-wide bg-emerald-500 hover:bg-emerald-400 text-black shadow-lg shadow-emerald-500/20 active:scale-95 transition">
+            <svg id="iconPlay" class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="iconPause" class="w-4 h-4 fill-current hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <span id="startPauseLabel">START CLOCK</span>
+          </button>
+
+          <!-- End Half Button (Manual or at 00:00) -->
+          <button id="btnEndHalf" onclick="handleEndHalfClick()" class="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl font-extrabold text-xs tracking-wide bg-red-600 hover:bg-red-500 text-white border border-red-400/30 shadow-md shadow-red-600/25 active:scale-95 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span id="endHalfBtnLabel">END 1ST HALF</span>
+          </button>
+
+          <!-- Reset Half -->
+          <button onclick="openConfirmModal('resetHalf')" title="Reset Current Half Clock" class="p-2.5 rounded-xl bg-slate-800 hover:bg-rose-950/70 hover:text-rose-300 hover:border-rose-800 text-slate-300 border border-slate-600 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SMART WAVE RECOMMENDATION & WHISTLE CONFIRMATION BANNER -->
+  <section class="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
+    <div id="alertCard" class="rounded-2xl border border-slate-200 bg-white shadow-sm p-3.5 sm:p-4 transition-all duration-300">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        
+        <div class="flex items-start sm:items-center gap-3">
+          <div id="waveBadgeBox" class="w-11 h-11 rounded-xl bg-slate-100 border border-slate-300 flex flex-col items-center justify-center shrink-0">
+            <span class="text-[9px] font-bold uppercase text-slate-500 leading-none">ROTATION</span>
+            <span id="waveNumberText" class="font-mono font-black text-base text-amber-400 leading-tight">#1</span>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="waveStatusTag" class="px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700">
+                AUTO-FAIRNESS QUEUE
+              </span>
+              <span id="waveUrgencyText" class="text-xs font-bold text-amber-400">
+                Next rotation in 04:00 • Tap Confirm on whistle
+              </span>
+            </div>
+            <div id="recommendedSubsContainer" class="mt-2 flex flex-wrap items-center gap-2">
+              <!-- Populated dynamically with recommended SUB IN and SUB OUT pills -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Execute Recommended Subs OR End-of-Half / End-of-Game Actions -->
+        <div id="standardWaveActions" class="flex flex-wrap items-center gap-2 self-end lg:self-center shrink-0">
+          <button onclick="resetWaveTimerOnly()" title="Reset rotation timer without subbing" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 border border-slate-300 transition">
+            Delay Rotation
+          </button>
+          <button id="btnConfirmWaveSubs" onclick="executeRecommendedWave()" class="px-4 sm:px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-black font-black text-xs sm:text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span>CONFIRM ROTATION SUBS</span>
+          </button>
+        </div>
+
+        <div id="endHalfBannerActions" class="hidden flex-wrap items-center gap-2 self-end lg:self-center shrink-0">
+          <button id="btnBannerEndAction" onclick="executeEndHalfTransition()" class="px-4 sm:px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white font-black text-xs sm:text-sm tracking-wide shadow-lg shadow-red-600/30 border border-red-400/40 transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+            </svg>
+            <span id="btnBannerEndActionLabel">END 1ST HALF &amp; SET 2H LINEUP</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- MANUAL 1-FOR-1 SWAP HELPER BAR -->
+  <div id="manualSwapBar" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
+    <div class="rounded-2xl bg-indigo-950/90 border border-indigo-400/60 px-4 py-2.5 flex items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm text-indigo-100">
+        <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-ping"></span>
+        <span id="manualSwapText" class="font-bold">Selected player — tap another player to swap immediately.</span>
+      </div>
+      <button onclick="clearManualSelection()" class="px-3 py-1 rounded-lg bg-indigo-900 hover:bg-indigo-800 text-xs font-extrabold text-indigo-200 border border-indigo-700">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN COURT & BENCH BOARD -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-5">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+      
+      <!-- ON COURT ZONE (7 Columns) -->
+      <div class="lg:col-span-7 bg-white border border-slate-200/90 shadow-sm rounded-3xl p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+            <h2 class="text-base sm:text-lg font-black tracking-tight text-slate-900">ON COURT</h2>
+            <span id="courtCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              5 ACTIVE
+            </span>
+          </div>
+          <span class="text-[11px] font-medium text-slate-500">Pin to hold • Tap card to manual-swap</span>
+        </div>
+
+        <!-- Pod Balance Strip -->
+        <div id="courtPodSummary" class="grid grid-cols-3 gap-2 mb-3.5 text-center">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Court Player Cards -->
+        <div id="courtGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- ACTIVE BENCH & INACTIVE ZONE (5 Columns) -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        
+        <!-- Active Bench Box -->
+        <div class="bg-white border border-slate-200/90 shadow-sm rounded-3xl p-4 sm:p-5 flex-1 flex flex-col">
+          <div class="flex items-center justify-between gap-2 mb-3.5">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full bg-cyan-400"></span>
+              <h2 class="text-base sm:text-lg font-black tracking-tight text-slate-900">ACTIVE BENCH</h2>
+              <span id="benchCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-700 border border-slate-300">
+                4 READY
+              </span>
+            </div>
+            <span id="benchPairBadge" class="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full">
+              Pod Pair Ready
+            </span>
+          </div>
+
+          <div id="benchGrid" class="grid grid-cols-1 gap-2.5 flex-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Out / Inactive Players Box (Only shown if >=1 player is marked OUT) -->
+        <div id="inactiveSection" class="hidden bg-rose-50/80 border border-rose-200 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+              OUT / SIDELINED TODAY (<span id="inactiveCount">0</span>)
+            </span>
+            <span class="text-[10px] text-slate-400">Tap to reactivate</span>
+          </div>
+          <div id="inactiveGrid" class="flex flex-wrap gap-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- COLLAPSIBLE FULL HALF & END-OF-GAME ROTATION PROJECTION -->
+    <section class="bg-white border border-slate-200/90 shadow-sm rounded-3xl overflow-hidden shadow-xl">
+      <button
+        type="button"
+        onclick="toggleRotationPlanAccordion()"
+        class="w-full px-4 sm:px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-100 transition select-none"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center text-red-600 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 id="rotationPlanHeaderTitle" class="text-sm sm:text-base font-black text-slate-900 tracking-tight">
+                ROTATION PLAN
+              </h3>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                LIVE AUTO-UPDATING
+              </span>
+            </div>
+            <p id="rotationPlanHeaderSub" class="text-xs text-slate-500 mt-0.5 truncate">
+              Simulates remaining rotations for the current half in real time
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="rotationPlanToggleLabel" class="hidden sm:inline text-xs font-bold text-slate-500">
+            Hide Plan
+          </span>
+          <div class="w-8 h-8 rounded-xl bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-700">
+            <svg id="rotationPlanChevron" class="w-4 h-4 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+      </button>
+
+      <div id="rotationPlanBody" class="border-t border-slate-200 p-4 sm:p-5 space-y-4">
+        
+        <!-- Wave-by-Wave Timeline Cards for Current Half -->
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
+            <div class="flex items-center gap-2">
+              <span id="currentHalfWaveLabel" class="text-xs font-black uppercase tracking-wider text-slate-700">
+                1ST HALF ROTATION TIMELINE
+              </span>
+              <span id="customOverridesBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/20 text-red-600 border border-indigo-500/40">
+                CUSTOM EDITS ACTIVE
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnResetAllPlanEdits" onclick="resetAllPlannedOverrides()" class="hidden px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-950/70 text-[11px] font-bold text-slate-700 hover:text-rose-300 border border-slate-300 transition">
+                Reset Custom Plan
+              </button>
+              <span class="text-[11px] text-slate-500">Tap <strong class="text-red-600">Edit</strong> on any upcoming rotation to customize</span>
+            </div>
+          </div>
+          <div id="rotationPlanTimeline" class="space-y-2.5">
+            <!-- Populated dynamically by forward simulation engine -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- LIVE FAIRNESS MINUTES & SUB LOG SECTION -->
+    <div class="bg-white border border-slate-200/90 shadow-sm rounded-3xl p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-slate-900 tracking-tight">LIVE COURT TIME FAIRNESS</h3>
+          <p id="fairnessTargetNote" class="text-xs text-slate-500">
+            Cumulative game minutes across both halves • Auto-rebalances after manual swaps or injuries
+          </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="hidden sm:flex items-center gap-3 text-[11px] font-semibold">
+            <span class="inline-flex items-center gap-1.5 text-amber-400">
+              <span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span> Pod 1: Talls
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-cyan-400">
+              <span class="w-2.5 h-2.5 rounded-sm bg-cyan-500"></span> Pod 2: Fasts
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-emerald-400">
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Pod 3: All-Round
+            </span>
+          </div>
+          <button onclick="openExportCsvModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-xs font-extrabold text-emerald-300 border border-emerald-500/40 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Export CSV</span>
+          </button>
+          <button onclick="openConfirmModal('resetMinutes')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-950/60 text-xs font-bold text-slate-700 hover:text-rose-300 border border-slate-300 transition">
+            Reset Minutes
+          </button>
+        </div>
+      </div>
+
+      <div id="fairnessGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+
+    <!-- PROJECTED END-OF-GAME (40-MIN) FINAL COURT TIME SUMMARY -->
+    <section class="bg-white border border-slate-200/90 shadow-sm rounded-3xl p-4 sm:p-5 shadow-xl">
+        <!-- Projected End-of-Game (40-Min) Final Court Time Summary -->
+        <div class="rounded-2xl bg-gradient-to-br from-slate-50 via-white to-red-50/40 border border-slate-200 p-3.5 sm:p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+              <h4 id="projectedSummaryTitle" class="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900">
+                PROJECTED END-OF-GAME TOTALS (FULL 40:00)
+              </h4>
+            </div>
+            <span id="projectedSummaryNote" class="text-[11px] font-semibold text-red-600">
+              1H + 2H Combined • Fair share: 22:13
+            </span>
+          </div>
+          <div id="projectedMinutesGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <!-- Populated dynamically with 1H, 2H, and Full Game 40m totals -->
+          </div>
+
+          <!-- End-of-Game Historical CSV Export Bar -->
+          <div class="mt-4 pt-3.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                <span>HISTORICAL GAME LOG EXPORT</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">
+                Download a CSV summary of every player's total rotations and time on court for season records.
+              </p>
+            </div>
+            <button onclick="openExportCsvModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-black font-black text-xs tracking-wide shadow-lg shadow-emerald-500/20 transition shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>EXPORT GAME CSV</span>
+            </button>
+          </div>
+        </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- ROSTER & WEEKLY LINEUP SETUP DRAWER / MODAL                           -->
+  <!-- ===================================================================== -->
+  <div id="rosterDrawer" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+    <div class="min-h-screen px-3 sm:px-6 py-6 flex items-start justify-center">
+      <div class="bg-white border border-slate-300 rounded-3xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl">
+        
+        <!-- Drawer Header -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">WEEKLY ROSTER & POD SETUP</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Edit names, add extra bench players, mark players <strong class="text-emerald-400">ACTIVE / OUT</strong>, and pick your <strong class="text-amber-400">5 Starters</strong>.
+            </p>
+          </div>
+          <button onclick="closeRosterDrawer()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Starter Count & Validation Bar -->
+        <div class="my-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span id="drawerActiveCount" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-red-600 font-mono text-xs font-extrabold">
+              9 ACTIVE PLAYERS
+            </span>
+            <span id="drawerStarterCount" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-extrabold">
+              5 / 5 STARTERS SELECTED
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="autoPickBalancedStarters()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 border border-slate-300">
+              Auto-Pick 5 Starters
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 Fixed Pods Grid -->
+        <div id="drawerPodsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Populated dynamically with Pod 1, Pod 2, Pod 3 -->
+        </div>
+
+        <!-- Drawer Footer Actions -->
+        <div class="mt-6 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <button onclick="openConfirmModal('resetDefaults')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-rose-950/70 text-xs font-bold text-slate-700 hover:text-rose-300 border border-slate-300 transition">
+            Reset Default 9 Players
+          </button>
+
+          <div class="flex items-center gap-2.5">
+            <button onclick="closeRosterDrawer()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
+              Close
+            </button>
+            <button id="btnApplyRoster" onclick="applyRosterChangesToCourt()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs sm:text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition">
+              SAVE & APPLY TO COURT
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOM CONFIRMATION MODAL (NO browser alert/confirm)                  -->
+  <!-- ===================================================================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white border border-slate-300 rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 id="modalTitle" class="text-lg font-black text-slate-900">Confirm Action</h3>
+      <p id="modalBody" class="text-sm text-slate-700 mt-2">Are you sure?</p>
+      <div class="mt-5 flex items-center justify-end gap-2.5">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
+          Cancel
+        </button>
+        <button id="modalConfirmBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-extrabold text-white">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- END-OF-GAME SUMMARY, EXPORT, EMAIL & FRESH WEEK RESET MODAL           -->
+  <!-- ===================================================================== -->
+  <div id="exportCsvModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-red-50 text-red-700 border border-red-200 mb-1">
+            KVJBC POST-GAME SUMMARY
+          </span>
+          <h3 id="endGameModalTitle" class="text-lg font-black text-slate-900">End Game &amp; Save Stats</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Download CSV, email results, or finish &amp; start a fresh week</p>
+        </div>
+        <button onclick="closeExportCsvModal()" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label for="exportGameDate" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              Game Date
+            </label>
+            <input
+              id="exportGameDate"
+              type="date"
+              class="w-full bg-slate-50 border border-slate-300 focus:border-red-500 focus:outline-none rounded-xl px-3 py-2 text-sm font-bold text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label for="exportOpponent" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              Opponent / Round
+            </label>
+            <input
+              id="exportOpponent"
+              type="text"
+              placeholder="e.g. R6 vs Tigers"
+              class="w-full bg-slate-50 border border-slate-300 focus:border-red-500 focus:outline-none rounded-xl px-3 py-2 text-sm font-bold text-slate-900"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="exportRecipientEmail" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+            Coach / Team Email (Optional for Email Option)
+          </label>
+          <input
+            id="exportRecipientEmail"
+            type="email"
+            placeholder="e.g. coach@kvjbc.com"
+            class="w-full bg-slate-50 border border-slate-300 focus:border-red-500 focus:outline-none rounded-xl px-3 py-2 text-sm font-bold text-slate-900"
+          />
+        </div>
+
+        <div id="exportPreviewSummary" class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 space-y-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div id="exportActionFeedback" class="hidden rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-xs font-bold text-emerald-800">
+          <!-- Populated after Download CSV or Send Email -->
+        </div>
+      </div>
+
+      <!-- Primary Export / Email Actions -->
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button onclick="downloadGameCsv()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-black tracking-wide shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>DOWNLOAD CSV</span>
+        </button>
+
+        <button onclick="emailGameSummary()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-black tracking-wide shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+          <span>SEND VIA EMAIL</span>
+        </button>
+      </div>
+
+      <!-- End Game & Start Fresh Week Confirmation Trigger -->
+      <div class="mt-4 pt-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+        <button onclick="closeExportCsvModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
+          Back to Game
+        </button>
+        <button onclick="promptConfirmFreshWeek()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-black tracking-wide shadow-md shadow-red-600/20 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <span>END GAME &amp; START FRESH WEEK</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DEFAULT ROSTER & STORAGE KEYS
+    // =========================================================================
+    const STORAGE_KEY = 'podflow_hoops_v2_state';
+
+    const POD_META = {
+      1: { name: 'Pod 1 • Talls',        short: 'P1 • Tall',      color: 'amber',   targetCourt: 2 },
+      2: { name: 'Pod 2 • Fasts',        short: 'P2 • Fast',      color: 'cyan',    targetCourt: 1 },
+      3: { name: 'Pod 3 • All-Rounders', short: 'P3 • All-Round', color: 'emerald', targetCourt: 2 }
+    };
+
+    function createDefaultPlayers() {
+      return [
+        { id: 'p1', name: 'Thomas',   pod: 1, active: true, starter1H: true,  starter2H: true,  totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 1 },
+        { id: 'p2', name: 'Bobby',    pod: 1, active: true, starter1H: true,  starter2H: false, totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 1 },
+        { id: 'p3', name: 'Eren',     pod: 1, active: true, starter1H: false, starter2H: true,  totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 0 },
+
+        { id: 'p4', name: 'Eddie',    pod: 2, active: true, starter1H: true,  starter2H: false, totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 1 },
+        { id: 'p5', name: 'Cian',     pod: 2, active: true, starter1H: true,  starter2H: false, totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 1 },
+        { id: 'p6', name: 'Liam',     pod: 2, active: true, starter1H: false, starter2H: true,  totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 0 },
+
+        { id: 'p7', name: 'Sam',      pod: 3, active: true, starter1H: true,  starter2H: false, totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 1 },
+        { id: 'p8', name: 'Mack',     pod: 3, active: true, starter1H: false, starter2H: true,  totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 0 },
+        { id: 'p9', name: 'Fletcher', pod: 3, active: true, starter1H: false, starter2H: true,  totalSec: 0, half1Sec: 0, half2Sec: 0, stintSec: 0, rotationsCount: 0 },
+      ];
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & PERSISTENCE
+    // =========================================================================
+    let state = {
+      half: 1,
+      timeRemaining: 1200,      // 20:00 in seconds
+      waveIntervalSec: 240,     // Default 4m (240s)
+      waveElapsedSec: 0,        // Time elapsed since last confirmed sub
+      waveCount: 1,
+      isRunning: false,
+      isMuted: false,
+      players: createDefaultPlayers(),
+      courtIds: ['p1', 'p2', 'p4', 'p5', 'p7'],
+      lockedIds: [],            // Players pinned on court ("Hot-Hand Hold")
+      selectedSwapId: null,
+      warnChimePlayedForWave: false,
+      nowWhistlePlayedForWave: false,
+      subNowHighlightUntil: 0,
+      isPlanExpanded: true,
+      completedWaves: [],       // History of completed waves in the current half
+      plannedOverrides: {},     // { [waveNum]: ['p1', 'p2', ...] } manual lineup overrides for upcoming rotations
+      editingWaveNum: null,     // Currently expanded inline editor in the Rotation Plan
+      gameFinished: false       // True when 2nd half is ended at 0:00 or manually
+    };
+
+    let timerInterval = null;
+    let wakeLockSentinel = null;
+    let audioCtx = null;
+
+    function saveState() {
+      try {
+        const serializable = {
+          half: state.half,
+          timeRemaining: state.timeRemaining,
+          waveIntervalSec: state.waveIntervalSec,
+          waveElapsedSec: state.waveElapsedSec,
+          waveCount: state.waveCount,
+          isMuted: state.isMuted,
+          players: state.players,
+          courtIds: state.courtIds,
+          lockedIds: state.lockedIds,
+          isPlanExpanded: state.isPlanExpanded,
+          completedWaves: state.completedWaves,
+          plannedOverrides: state.plannedOverrides,
+          gameFinished: state.gameFinished
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+      } catch (e) {
+        // Ignore storage quota errors in restricted frames
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.players) && parsed.players.length > 0) {
+          state.half = parsed.half || 1;
+          state.timeRemaining = typeof parsed.timeRemaining === 'number' ? parsed.timeRemaining : 1200;
+          state.waveIntervalSec = parsed.waveIntervalSec || 240;
+          state.waveElapsedSec = parsed.waveElapsedSec || 0;
+          state.waveCount = parsed.waveCount || 1;
+          state.isMuted = !!parsed.isMuted;
+          state.players = parsed.players.map((p, idx) => ({
+            ...p,
+            half1Sec: typeof p.half1Sec === 'number' ? p.half1Sec : (parsed.half === 1 ? (p.totalSec || 0) : 0),
+            half2Sec: typeof p.half2Sec === 'number' ? p.half2Sec : (parsed.half === 2 ? (p.totalSec || 0) : 0),
+            rotationsCount: typeof p.rotationsCount === 'number' ? p.rotationsCount : ((parsed.courtIds || []).includes(p.id) ? 1 : 0)
+          }));
+          state.courtIds = Array.isArray(parsed.courtIds) ? parsed.courtIds : [];
+          state.lockedIds = Array.isArray(parsed.lockedIds) ? parsed.lockedIds : [];
+          state.isPlanExpanded = typeof parsed.isPlanExpanded === 'boolean' ? parsed.isPlanExpanded : true;
+          state.completedWaves = Array.isArray(parsed.completedWaves) ? parsed.completedWaves : [];
+          state.plannedOverrides = (parsed.plannedOverrides && typeof parsed.plannedOverrides === 'object') ? parsed.plannedOverrides : {};
+          state.gameFinished = !!parsed.gameFinished;
+          sanitizeCourtLineup();
+        }
+      } catch (e) {
+        // Fallback to default state
+      }
+    }
+
+    function sanitizeCourtLineup() {
+      const activePlayers = state.players.filter(p => p.active);
+      const activeIds = new Set(activePlayers.map(p => p.id));
+
+      state.courtIds = state.courtIds.filter(id => activeIds.has(id));
+      state.lockedIds = state.lockedIds.filter(id => state.courtIds.includes(id));
+
+      const targetCourtSize = Math.min(5, activePlayers.length);
+      if (state.courtIds.length < targetCourtSize) {
+        for (const p of activePlayers) {
+          if (!state.courtIds.includes(p.id)) {
+            state.courtIds.push(p.id);
+            if (state.courtIds.length === targetCourtSize) break;
+          }
+        }
+      } else if (state.courtIds.length > targetCourtSize) {
+        state.courtIds = state.courtIds.slice(0, targetCourtSize);
+      }
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO CHIMES, MUTE & SCREEN WAKE LOCK
+    // =========================================================================
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {
+        // Ignore audio context restrictions
+      }
+    }
+
+    function playSound(type) {
+      if (state.isMuted) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'warn') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(880, now + 0.14);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1046.5, now);
+          osc.frequency.setValueAtTime(1318.5, now + 0.12);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        }
+      } catch (e) {
+        // Ignore playback errors
+      }
+    }
+
+    function toggleMute() {
+      state.isMuted = !state.isMuted;
+      if (!state.isMuted) initAudio();
+      updateMuteUI();
+      saveState();
+    }
+
+    function updateMuteUI() {
+      const btn = document.getElementById('btnMute');
+      const iconOn = document.getElementById('iconSoundOn');
+      const iconOff = document.getElementById('iconSoundOff');
+      if (!btn || !iconOn || !iconOff) return;
+
+      if (state.isMuted) {
+        iconOn.classList.add('hidden');
+        iconOff.classList.remove('hidden');
+        btn.classList.remove('text-emerald-400');
+        btn.classList.add('text-rose-400');
+      } else {
+        iconOn.classList.remove('hidden');
+        iconOff.classList.add('hidden');
+        btn.classList.add('text-emerald-400');
+        btn.classList.remove('text-rose-400');
+      }
+    }
+
+    async function toggleWakeLock() {
+      const btn = document.getElementById('btnWakeLock');
+      try {
+        if (!('wakeLock' in navigator)) return;
+        if (wakeLockSentinel) {
+          await wakeLockSentinel.release();
+          wakeLockSentinel = null;
+          if (btn) {
+            btn.classList.remove('text-amber-400', 'border-amber-500/50');
+            btn.classList.add('text-slate-500', 'border-slate-200');
+          }
+        } else {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          if (btn) {
+            btn.classList.remove('text-slate-500', 'border-slate-200');
+            btn.classList.add('text-amber-400', 'border-amber-500/50');
+          }
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+            if (btn) {
+              btn.classList.remove('text-amber-400', 'border-amber-500/50');
+              btn.classList.add('text-slate-500', 'border-slate-200');
+            }
+          });
+        }
+      } catch (e) {
+        // Ignore wake lock rejection
+      }
+    }
+
+    // =========================================================================
+    // 4. DYNAMIC SMART ROTATION ENGINE (RULES-BASED + FULL 40M SIMULATION)
+    // =========================================================================
+    function computeSmartWaveRecommendationsForSnapshot(snapshotPlayers, snapshotCourtIds, snapshotLockedIds, waveIntervalSec) {
+      const activePlayers = snapshotPlayers.filter(p => p.active);
+      const courtPlayers = activePlayers.filter(p => snapshotCourtIds.includes(p.id));
+      const benchPlayers = activePlayers.filter(p => !snapshotCourtIds.includes(p.id));
+
+      if (benchPlayers.length === 0 || courtPlayers.length === 0) {
+        return { subOut: [], subIn: [], reason: 'No active bench players available to rotate.' };
+      }
+
+      let eligibleCourt = courtPlayers.filter(p => !snapshotLockedIds.includes(p.id));
+      if (eligibleCourt.length === 0) {
+        return { subOut: [], subIn: [], reason: 'All 5 court players are pinned. Unpin a player to rotate.' };
+      }
+
+      const maxSubsPossible = Math.min(eligibleCourt.length, benchPlayers.length);
+      const desiredSubs = benchPlayers.length >= 3 ? Math.min(2, maxSubsPossible) : 1;
+
+      const selectedOut = [];
+      const selectedIn = [];
+      const usedOutIds = new Set();
+      const usedInIds = new Set();
+
+      const activeTalls = activePlayers.filter(p => p.pod === 1);
+      const courtTalls = courtPlayers.filter(p => p.pod === 1);
+      const benchTalls = benchPlayers.filter(p => p.pod === 1);
+
+      // RULE 1: POD 1 (TALLS) MANAGEMENT
+      if (activeTalls.length >= 2 && benchTalls.length > 0 && courtTalls.length > 0) {
+        const eligibleCourtTalls = courtTalls
+          .filter(p => !snapshotLockedIds.includes(p.id))
+          .sort((a, b) => (b.stintSec - a.stintSec) || (b.totalSec - a.totalSec));
+
+        const freshestBenchTall = [...benchTalls].sort((a, b) => a.totalSec - b.totalSec)[0];
+
+        if (eligibleCourtTalls.length > 0 && freshestBenchTall) {
+          const longestTall = eligibleCourtTalls[0];
+          const tallDueForRest =
+            longestTall.stintSec >= Math.floor(waveIntervalSec * 1.5) ||
+            (longestTall.totalSec - freshestBenchTall.totalSec) >= waveIntervalSec;
+
+          if (courtTalls.length < 2 && activeTalls.length >= 2) {
+            const nonTallOut = eligibleCourt
+              .filter(p => p.pod !== 1)
+              .sort((a, b) => (b.stintSec - a.stintSec) || (b.totalSec - a.totalSec))[0];
+            if (nonTallOut) {
+              selectedOut.push(nonTallOut);
+              selectedIn.push(freshestBenchTall);
+              usedOutIds.add(nonTallOut.id);
+              usedInIds.add(freshestBenchTall.id);
+            }
+          } else if (tallDueForRest) {
+            selectedOut.push(longestTall);
+            selectedIn.push(freshestBenchTall);
+            usedOutIds.add(longestTall.id);
+            usedInIds.add(freshestBenchTall.id);
+          }
+        }
+      }
+
+      // RULE 2: PODS 2 & 3 (FASTS & ALL-ROUNDERS) FAIRNESS QUEUE
+      while (selectedOut.length < desiredSubs) {
+        const remainingCourt = eligibleCourt
+          .filter(p => !usedOutIds.has(p.id))
+          .sort((a, b) => {
+            const podPenaltyA = a.pod === 1 && activeTalls.length <= 3 ? 120 : 0;
+            const podPenaltyB = b.pod === 1 && activeTalls.length <= 3 ? 120 : 0;
+            const scoreA = a.totalSec + a.stintSec * 0.5 - podPenaltyA;
+            const scoreB = b.totalSec + b.stintSec * 0.5 - podPenaltyB;
+            return scoreB - scoreA;
+          });
+
+        const remainingBench = benchPlayers
+          .filter(p => !usedInIds.has(p.id))
+          .sort((a, b) => {
+            const currentProjectedTalls =
+              courtTalls.filter(t => !usedOutIds.has(t.id)).length +
+              selectedIn.filter(i => i.pod === 1).length;
+            const tallCapPenaltyA = (a.pod === 1 && currentProjectedTalls >= 2) ? 9999 : 0;
+            const tallCapPenaltyB = (b.pod === 1 && currentProjectedTalls >= 2) ? 9999 : 0;
+            return (a.totalSec + tallCapPenaltyA) - (b.totalSec + tallCapPenaltyB);
+          });
+
+        if (remainingCourt.length === 0 || remainingBench.length === 0) break;
+
+        const outCandidate = remainingCourt[0];
+        const samePodBench = remainingBench.find(b => b.pod === outCandidate.pod && (b.totalSec <= remainingBench[0].totalSec + 90));
+        const inCandidate = samePodBench || remainingBench[0];
+
+        selectedOut.push(outCandidate);
+        selectedIn.push(inCandidate);
+        usedOutIds.add(outCandidate.id);
+        usedInIds.add(inCandidate.id);
+      }
+
+      let reason = 'Balanced by lowest total minutes & pod structure';
+      if (selectedOut.some(p => p.pod === 1) || selectedIn.some(p => p.pod === 1)) {
+        reason = 'Includes Pod 1 Tall rotation + Pod 2/3 energy rotation';
+      }
+
+      return { subOut: selectedOut, subIn: selectedIn, reason };
+    }
+
+    function getValidOverrideForWave(waveNum, activePlayers) {
+      const rawIds = state.plannedOverrides ? state.plannedOverrides[waveNum] : null;
+      if (!Array.isArray(rawIds) || rawIds.length === 0) return null;
+      const activeIds = new Set(activePlayers.map(p => p.id));
+      const validIds = rawIds.filter(id => activeIds.has(id));
+      const targetSize = Math.min(5, activePlayers.length);
+      if (validIds.length !== targetSize) return null;
+      return validIds;
+    }
+
+    function computeSmartWaveRecommendations() {
+      const nextWaveNum = state.waveCount + 1;
+      const activePlayers = state.players.filter(p => p.active);
+      const overrideIds = getValidOverrideForWave(nextWaveNum, activePlayers);
+
+      if (overrideIds) {
+        const subOut = state.courtIds
+          .filter(id => !overrideIds.includes(id))
+          .map(id => activePlayers.find(p => p.id === id))
+          .filter(Boolean);
+        const subIn = overrideIds
+          .filter(id => !state.courtIds.includes(id))
+          .map(id => activePlayers.find(p => p.id === id))
+          .filter(Boolean);
+
+        return {
+          subOut,
+          subIn,
+          reason: `Custom Rotation #${nextWaveNum} locked in via Rotation Plan`,
+          isCustomOverride: true
+        };
+      }
+
+      return computeSmartWaveRecommendationsForSnapshot(
+        state.players,
+        state.courtIds,
+        state.lockedIds,
+        state.waveIntervalSec
+      );
+    }
+
+    function computeOptimal2HStarters(playerList, endOfHalf1CourtIds) {
+      const activePlayers = playerList.filter(p => p.active);
+      const targetSize = Math.min(5, activePlayers.length);
+      if (targetSize === 0) return [];
+
+      const endOfH1BenchIds = new Set(
+        activePlayers.filter(p => !endOfHalf1CourtIds.includes(p.id)).map(p => p.id)
+      );
+
+      // Rank candidates:
+      // 1. Strongly prioritize players who finished 1H on the BENCH so they don't start 2H on the bench
+      // 2. Respect preset starter2H preference as a secondary tie-breaker
+      // 3. Favor lower cumulative minutes (totalSec) for fairness
+      const scored = activePlayers.map(p => {
+        const finishedOnBench = endOfH1BenchIds.has(p.id) ? 1 : 0;
+        const isPreset2H = p.starter2H ? 1 : 0;
+        return { p, finishedOnBench, isPreset2H };
+      });
+
+      // Pick pod-balanced starters from those who finished 1H on the bench first,
+      // while keeping Pod 1 (Talls) capped at max 2 on court if possible
+      const picked = [];
+      const podCounts = { 1: 0, 2: 0, 3: 0 };
+      const podCaps = { 1: 2, 2: 2, 3: 2 };
+
+      const sortCandidates = (arr) => [...arr].sort((a, b) => {
+        if (b.finishedOnBench !== a.finishedOnBench) return b.finishedOnBench - a.finishedOnBench;
+        if (b.isPreset2H !== a.isPreset2H) return b.isPreset2H - a.isPreset2H;
+        return a.p.totalSec - b.p.totalSec;
+      });
+
+      const sortedAll = sortCandidates(scored);
+
+      // Pass 1: Fill respecting pod caps (max 2 per pod) so lineup stays balanced
+      for (const item of sortedAll) {
+        if (picked.length >= targetSize) break;
+        const pod = item.p.pod;
+        if (podCounts[pod] < podCaps[pod]) {
+          picked.push(item.p.id);
+          podCounts[pod]++;
+        }
+      }
+
+      // Pass 2: If fewer than targetSize (e.g., all bench players were in the same pod), fill remaining spots
+      for (const item of sortedAll) {
+        if (picked.length >= targetSize) break;
+        if (!picked.includes(item.p.id)) {
+          picked.push(item.p.id);
+        }
+      }
+
+      return picked;
+    }
+
+    function simulateFullGameProjection() {
+      // Clone players so simulation never mutates live state
+      const simPlayers = state.players.map(p => ({
+        ...p,
+        endOfHalf1Sec: p.totalSec,
+        endOfGameSec: p.totalSec
+      }));
+      let simCourtIds = [...state.courtIds];
+      const simLockedIds = [...state.lockedIds];
+      const interval = state.waveIntervalSec;
+
+      const waves = [];
+
+      // 1. Add already completed waves from the current half
+      state.completedWaves.forEach(cw => {
+        waves.push({
+          status: 'completed',
+          waveNum: cw.waveNum,
+          startClock: cw.startClock,
+          endClock: cw.endClock,
+          courtIds: [...cw.courtIds],
+          subInIds: cw.subInIds || [],
+          subOutIds: cw.subOutIds || []
+        });
+      });
+
+      // 2. Simulate remainder of the CURRENT half
+      const currentStartClock = Math.min(1200, state.timeRemaining + state.waveElapsedSec);
+      const secLeftInCurrentWave = Math.max(0, interval - state.waveElapsedSec);
+      let cursorClock = state.timeRemaining;
+      let waveNum = state.waveCount;
+
+      const firstWaveDuration = Math.min(cursorClock, secLeftInCurrentWave);
+      const firstWaveEndClock = Math.max(0, cursorClock - firstWaveDuration);
+
+      simPlayers.forEach(p => {
+        if (p.active && simCourtIds.includes(p.id)) {
+          p.totalSec += firstWaveDuration;
+          p.stintSec += firstWaveDuration;
+        }
+      });
+
+      waves.push({
+        status: 'active',
+        waveNum: waveNum,
+        startClock: currentStartClock,
+        endClock: firstWaveEndClock,
+        courtIds: [...simCourtIds],
+        subInIds: [],
+        subOutIds: []
+      });
+
+      cursorClock = firstWaveEndClock;
+      waveNum += 1;
+
+      let safetyCounter = 0;
+      while (cursorClock > 0 && safetyCounter < 12) {
+        safetyCounter += 1;
+        const activeSimPlayers = simPlayers.filter(p => p.active);
+        const overrideCourtIds = getValidOverrideForWave(waveNum, activeSimPlayers);
+
+        const subInIds = [];
+        const subOutIds = [];
+        let isCustomOverride = false;
+
+        if (overrideCourtIds) {
+          isCustomOverride = true;
+          const prevCourtIds = [...simCourtIds];
+          prevCourtIds.forEach(id => {
+            if (!overrideCourtIds.includes(id)) {
+              subOutIds.push(id);
+              const outP = simPlayers.find(p => p.id === id);
+              if (outP) outP.stintSec = 0;
+            }
+          });
+          overrideCourtIds.forEach(id => {
+            if (!prevCourtIds.includes(id)) {
+              subInIds.push(id);
+              const inP = simPlayers.find(p => p.id === id);
+              if (inP) inP.stintSec = 0;
+            }
+          });
+          simCourtIds = [...overrideCourtIds];
+        } else {
+          const recs = computeSmartWaveRecommendationsForSnapshot(
+            simPlayers,
+            simCourtIds,
+            simLockedIds,
+            interval
+          );
+
+          const swapCount = Math.min(recs.subOut.length, recs.subIn.length);
+
+          for (let i = 0; i < swapCount; i++) {
+            const outP = recs.subOut[i];
+            const inP = recs.subIn[i];
+            const cIdx = simCourtIds.indexOf(outP.id);
+            if (cIdx !== -1) {
+              simCourtIds[cIdx] = inP.id;
+              outP.stintSec = 0;
+              inP.stintSec = 0;
+              subOutIds.push(outP.id);
+              subInIds.push(inP.id);
+            }
+          }
+        }
+
+        const stepDuration = Math.min(cursorClock, interval);
+        const nextEndClock = Math.max(0, cursorClock - stepDuration);
+
+        simPlayers.forEach(p => {
+          if (p.active && simCourtIds.includes(p.id)) {
+            p.totalSec += stepDuration;
+            p.stintSec += stepDuration;
+          }
+        });
+
+        waves.push({
+          status: 'upcoming',
+          waveNum: waveNum,
+          startClock: cursorClock,
+          endClock: nextEndClock,
+          courtIds: [...simCourtIds],
+          subInIds,
+          subOutIds,
+          isCustomOverride
+        });
+
+        cursorClock = nextEndClock;
+        waveNum += 1;
+      }
+
+      // Snapshot end-of-current-half totals
+      simPlayers.forEach(p => {
+        p.endOfHalf1Sec = p.totalSec;
+      });
+
+      // 3. If currently in 1st Half, also simulate the ENTIRE 2nd Half (20:00 -> 00:00)
+      if (state.half === 1) {
+        simPlayers.forEach(p => { p.stintSec = 0; });
+
+        let h2CourtIds = computeOptimal2HStarters(simPlayers, simCourtIds);
+
+        let h2Clock = 1200;
+        let h2WaveIndex = 1;
+        while (h2Clock > 0 && h2WaveIndex <= 12) {
+          if (h2WaveIndex > 1) {
+            const h2Recs = computeSmartWaveRecommendationsForSnapshot(
+              simPlayers,
+              h2CourtIds,
+              [], // Locks reset at halftime
+              interval
+            );
+            const swapCount = Math.min(h2Recs.subOut.length, h2Recs.subIn.length);
+            for (let i = 0; i < swapCount; i++) {
+              const outP = h2Recs.subOut[i];
+              const inP = h2Recs.subIn[i];
+              const cIdx = h2CourtIds.indexOf(outP.id);
+              if (cIdx !== -1) {
+                h2CourtIds[cIdx] = inP.id;
+                outP.stintSec = 0;
+                inP.stintSec = 0;
+              }
+            }
+          }
+
+          const stepDuration = Math.min(h2Clock, interval);
+          simPlayers.forEach(p => {
+            if (p.active && h2CourtIds.includes(p.id)) {
+              p.totalSec += stepDuration;
+              p.stintSec += stepDuration;
+            }
+          });
+
+          h2Clock = Math.max(0, h2Clock - stepDuration);
+          h2WaveIndex += 1;
+        }
+      }
+
+      simPlayers.forEach(p => {
+        p.endOfGameSec = p.totalSec;
+      });
+
+      return { waves, projectedPlayers: simPlayers };
+    }
+
+    function executeRecommendedWave() {
+      initAudio();
+      const { subOut, subIn } = computeSmartWaveRecommendations();
+
+      const waveStartClock = Math.min(1200, state.timeRemaining + state.waveElapsedSec);
+      state.completedWaves.push({
+        waveNum: state.waveCount,
+        startClock: waveStartClock,
+        endClock: state.timeRemaining,
+        courtIds: [...state.courtIds],
+        subInIds: subIn.map(p => p.id),
+        subOutIds: subOut.map(p => p.id)
+      });
+
+      if (subOut.length === 0 || subIn.length === 0) {
+        resetWaveTimerOnly();
+        return;
+      }
+
+      const count = Math.min(subOut.length, subIn.length);
+      for (let i = 0; i < count; i++) {
+        const outP = subOut[i];
+        const inP = subIn[i];
+        const idx = state.courtIds.indexOf(outP.id);
+        if (idx !== -1) {
+          state.courtIds[idx] = inP.id;
+          outP.stintSec = 0;
+          inP.stintSec = 0;
+          inP.rotationsCount = (inP.rotationsCount || 0) + 1;
+        }
+      }
+
+      const executedNextWaveNum = state.waveCount + 1;
+      if (state.plannedOverrides && state.plannedOverrides[executedNextWaveNum]) {
+        delete state.plannedOverrides[executedNextWaveNum];
+      }
+      if (state.editingWaveNum === executedNextWaveNum) {
+        state.editingWaveNum = null;
+      }
+      state.waveElapsedSec = 0;
+      state.waveCount += 1;
+      state.warnChimePlayedForWave = false;
+      state.nowWhistlePlayedForWave = false;
+      state.subNowHighlightUntil = Date.now() + 8000;
+      state.selectedSwapId = null;
+
+      playSound('whistle');
+      saveState();
+      renderAll();
+    }
+
+    function resetWaveTimerOnly() {
+      state.waveElapsedSec = 0;
+      state.warnChimePlayedForWave = false;
+      state.nowWhistlePlayedForWave = false;
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 5. CLOCK ENGINE & CONTROLS
+    // =========================================================================
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function getSecUntilNextRotation() {
+      const rawRemainingInWave = Math.max(0, state.waveIntervalSec - state.waveElapsedSec);
+      return Math.min(state.timeRemaining, rawRemainingInWave);
+    }
+
+    function toggleTimer() {
+      initAudio();
+      if (state.isRunning) {
+        pauseTimer();
+      } else {
+        if (state.timeRemaining <= 0) return;
+        state.isRunning = true;
+        timerInterval = setInterval(tick, 1000);
+        updatePlayPauseUI();
+      }
+    }
+
+    function pauseTimer() {
+      state.isRunning = false;
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      updatePlayPauseUI();
+      saveState();
+    }
+
+    function tick() {
+      if (!state.isRunning) return;
+
+      if (state.timeRemaining > 0) {
+        state.players.forEach(p => {
+          if (p.active && state.courtIds.includes(p.id)) {
+            p.totalSec += 1;
+            p.stintSec += 1;
+            if (state.half === 1) {
+              p.half1Sec = (p.half1Sec || 0) + 1;
+            } else {
+              p.half2Sec = (p.half2Sec || 0) + 1;
+            }
+          }
+        });
+
+        state.timeRemaining -= 1;
+        state.waveElapsedSec += 1;
+
+        const secUntilWave = getSecUntilNextRotation();
+
+        if (secUntilWave === 30 && !state.warnChimePlayedForWave && state.timeRemaining > 30) {
+          state.warnChimePlayedForWave = true;
+          playSound('warn');
+        }
+
+        if (secUntilWave <= 0 && !state.nowWhistlePlayedForWave && state.timeRemaining > 0) {
+          state.nowWhistlePlayedForWave = true;
+          state.subNowHighlightUntil = Date.now() + 15000;
+          playSound('whistle');
+        }
+
+        if (state.timeRemaining % 5 === 0) saveState();
+        renderAll();
+      }
+
+      if (state.timeRemaining <= 0) {
+        state.timeRemaining = 0;
+        pauseTimer();
+        playSound('whistle');
+        renderAll();
+      }
+    }
+
+    function adjustClock(delta) {
+      const prevTime = state.timeRemaining;
+      const nextTime = Math.max(0, Math.min(1200, prevTime + delta));
+      const actualDelta = nextTime - prevTime; // e.g., -20 when subtracting 20s, +20 when adding 20s
+
+      state.timeRemaining = nextTime;
+      if (nextTime > 0) state.gameFinished = false;
+      // Subtracting time from the game clock advances elapsed time (-actualDelta > 0), reducing NEXT ROTATION countdown by the same amount;
+      // Adding time to the game clock rewinds elapsed time (-actualDelta < 0), increasing NEXT ROTATION countdown by the same amount.
+      state.waveElapsedSec = Math.max(0, state.waveElapsedSec - actualDelta);
+
+      const secUntilWave = getSecUntilNextRotation();
+      if (secUntilWave > 30) {
+        state.warnChimePlayedForWave = false;
+      }
+      if (secUntilWave > 0) {
+        state.nowWhistlePlayedForWave = false;
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function setWaveInterval(sec) {
+      state.waveIntervalSec = sec;
+      state.warnChimePlayedForWave = false;
+      state.nowWhistlePlayedForWave = false;
+      saveState();
+      renderAll();
+    }
+
+
+    function handleEndHalfClick() {
+      if (state.timeRemaining === 0) {
+        // Clock is already at 0:00 — execute directly without extra friction
+        executeEndHalfTransition();
+      } else {
+        // Clock still has time left — confirm manual early end of half
+        openConfirmModal(state.half === 1 ? 'endHalf1' : 'endHalf2');
+      }
+    }
+
+    function executeEndHalfTransition() {
+      pauseTimer();
+      state.timeRemaining = 0;
+      if (state.half === 1) {
+        switchHalf(2);
+      } else {
+        state.gameFinished = true;
+        saveState();
+        renderAll();
+        openExportCsvModal(true);
+      }
+    }
+
+    function promptConfirmFreshWeek() {
+      closeExportCsvModal();
+      openConfirmModal('confirmFreshWeek');
+    }
+
+    function resetForFreshWeek() {
+      pauseTimer();
+      state.half = 1;
+      state.gameFinished = false;
+      state.timeRemaining = 1200;
+      state.waveElapsedSec = 0;
+      state.waveCount = 1;
+      state.lockedIds = [];
+      state.completedWaves = [];
+      state.plannedOverrides = {};
+      state.editingWaveNum = null;
+      state.selectedSwapId = null;
+      state.warnChimePlayedForWave = false;
+      state.nowWhistlePlayedForWave = false;
+      state.subNowHighlightUntil = 0;
+
+      // Reset all game-specific player timers & rotation counts while preserving custom player names & pods
+      state.players.forEach(p => {
+        p.totalSec = 0;
+        p.half1Sec = 0;
+        p.half2Sec = 0;
+        p.stintSec = 0;
+        p.rotationsCount = 0;
+      });
+
+      // Restore 1st Half starters onto the court
+      const activeStarters = state.players.filter(p => p.active && p.starter1H).map(p => p.id);
+      if (activeStarters.length > 0) {
+        state.courtIds = activeStarters.slice(0, 5);
+      }
+      sanitizeCourtLineup();
+      state.players.forEach(p => {
+        if (state.courtIds.includes(p.id)) {
+          p.rotationsCount = 1;
+        }
+      });
+
+      saveState();
+      renderAll();
+    }
+
+    function switchHalf(targetHalf) {
+      if (state.half === targetHalf) return;
+      pauseTimer();
+      state.half = targetHalf;
+      state.gameFinished = false;
+      state.timeRemaining = 1200;
+      state.waveElapsedSec = 0;
+      state.waveCount = 1;
+      state.lockedIds = [];
+      state.completedWaves = [];
+      state.plannedOverrides = {};
+      state.editingWaveNum = null;
+      state.selectedSwapId = null;
+      state.warnChimePlayedForWave = false;
+      state.nowWhistlePlayedForWave = false;
+
+      state.players.forEach(p => { p.stintSec = 0; });
+
+      if (targetHalf === 2) {
+        const endOf1HCourtIds = [...state.courtIds];
+        const optimal2H = computeOptimal2HStarters(state.players, endOf1HCourtIds);
+        if (optimal2H.length > 0) {
+          state.courtIds = optimal2H;
+          state.players.forEach(p => {
+            p.starter2H = optimal2H.includes(p.id);
+          });
+        }
+      } else {
+        const activeStarters = state.players.filter(p => p.active && p.starter1H).map(p => p.id);
+        if (activeStarters.length > 0) {
+          state.courtIds = activeStarters.slice(0, 5);
+        }
+      }
+      sanitizeCourtLineup();
+      state.players.forEach(p => {
+        if (state.courtIds.includes(p.id)) {
+          p.rotationsCount = (p.rotationsCount || 0) + 1;
+        }
+      });
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. MID-GAME PLAYER INTERACTIONS (LOCK, MANUAL SWAP, INJURY/FOUL OUT)
+    // =========================================================================
+    function togglePlayerLock(event, playerId) {
+      event.stopPropagation();
+      const idx = state.lockedIds.indexOf(playerId);
+      if (idx === -1) {
+        state.lockedIds.push(playerId);
+      } else {
+        state.lockedIds.splice(idx, 1);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function markPlayerOutMidGame(event, playerId) {
+      event.stopPropagation();
+      const player = state.players.find(p => p.id === playerId);
+      if (!player) return;
+
+      player.active = false;
+      player.stintSec = 0;
+      state.lockedIds = state.lockedIds.filter(id => id !== playerId);
+
+      const courtIdx = state.courtIds.indexOf(playerId);
+      if (courtIdx !== -1) {
+        const benchPool = state.players
+          .filter(p => p.active && !state.courtIds.includes(p.id))
+          .sort((a, b) => {
+            const samePodA = a.pod === player.pod ? -180 : 0;
+            const samePodB = b.pod === player.pod ? -180 : 0;
+            return (a.totalSec + samePodA) - (b.totalSec + samePodB);
+          });
+
+        if (benchPool.length > 0) {
+          benchPool[0].stintSec = 0;
+          benchPool[0].rotationsCount = (benchPool[0].rotationsCount || 0) + 1;
+          state.courtIds[courtIdx] = benchPool[0].id;
+        } else {
+          state.courtIds.splice(courtIdx, 1);
+        }
+      }
+
+      if (state.selectedSwapId === playerId) state.selectedSwapId = null;
+      saveState();
+      renderAll();
+    }
+
+    function reactivatePlayerMidGame(playerId) {
+      const player = state.players.find(p => p.id === playerId);
+      if (!player) return;
+      player.active = true;
+      player.stintSec = 0;
+      sanitizeCourtLineup();
+      state.players.forEach(p => {
+        if (state.courtIds.includes(p.id)) {
+          p.rotationsCount = (p.rotationsCount || 0) + 1;
+        }
+      });
+      saveState();
+      renderAll();
+    }
+
+    function handleCardTapForSwap(playerId) {
+      if (!state.selectedSwapId) {
+        state.selectedSwapId = playerId;
+        renderAll();
+        return;
+      }
+
+      if (state.selectedSwapId === playerId) {
+        state.selectedSwapId = null;
+        renderAll();
+        return;
+      }
+
+      const firstId = state.selectedSwapId;
+      const secondId = playerId;
+
+      const firstOnCourt = state.courtIds.includes(firstId);
+      const secondOnCourt = state.courtIds.includes(secondId);
+
+      if (firstOnCourt !== secondOnCourt) {
+        const courtId = firstOnCourt ? firstId : secondId;
+        const benchId = firstOnCourt ? secondId : firstId;
+
+        const cIdx = state.courtIds.indexOf(courtId);
+        if (cIdx !== -1) {
+          state.courtIds[cIdx] = benchId;
+          const courtP = state.players.find(p => p.id === courtId);
+          const benchP = state.players.find(p => p.id === benchId);
+          if (courtP) courtP.stintSec = 0;
+          if (benchP) {
+            benchP.stintSec = 0;
+            benchP.rotationsCount = (benchP.rotationsCount || 0) + 1;
+          }
+          state.lockedIds = state.lockedIds.filter(id => id !== courtId);
+        }
+      }
+
+      state.selectedSwapId = null;
+      saveState();
+      renderAll();
+    }
+
+    function clearManualSelection() {
+      state.selectedSwapId = null;
+      renderAll();
+    }
+
+    // =========================================================================
+    // 7. ROSTER & WEEKLY LINEUP DRAWER LOGIC
+    // =========================================================================
+    let draftPlayers = [];
+
+    function openRosterDrawer() {
+      draftPlayers = JSON.parse(JSON.stringify(state.players));
+      renderRosterDrawer();
+      document.getElementById('rosterDrawer').classList.remove('hidden');
+    }
+
+    function closeRosterDrawer() {
+      document.getElementById('rosterDrawer').classList.add('hidden');
+    }
+
+    function updateDraftName(id, newName) {
+      const p = draftPlayers.find(x => x.id === id);
+      if (p) p.name = newName;
+    }
+
+    function toggleDraftActive(id) {
+      const p = draftPlayers.find(x => x.id === id);
+      if (!p) return;
+      p.active = !p.active;
+      if (!p.active) {
+        p.starter1H = false;
+        p.starter2H = false;
+      }
+      renderRosterDrawer();
+    }
+
+    function toggleDraftStarter(id) {
+      const p = draftPlayers.find(x => x.id === id);
+      if (!p || !p.active) return;
+
+      const starterKey = state.half === 1 ? 'starter1H' : 'starter2H';
+      const currentStarters = draftPlayers.filter(x => x.active && x[starterKey]);
+
+      if (p[starterKey]) {
+        p[starterKey] = false;
+      } else {
+        if (currentStarters.length >= 5) {
+          currentStarters[0][starterKey] = false;
+        }
+        p[starterKey] = true;
+      }
+      renderRosterDrawer();
+    }
+
+    function addDraftPlayer(podNum) {
+      const podPlayers = draftPlayers.filter(p => p.pod === podNum);
+      const newId = 'p_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      draftPlayers.push({
+        id: newId,
+        name: `Player ${podPlayers.length + 1}`,
+        pod: podNum,
+        active: true,
+        starter1H: false,
+        starter2H: false,
+        totalSec: 0,
+        half1Sec: 0,
+        half2Sec: 0,
+        stintSec: 0,
+        rotationsCount: 0
+      });
+      renderRosterDrawer();
+    }
+
+    function removeDraftPlayer(id) {
+      if (draftPlayers.length <= 5) return;
+      draftPlayers = draftPlayers.filter(p => p.id !== id);
+      renderRosterDrawer();
+    }
+
+    function autoPickBalancedStarters() {
+      const starterKey = state.half === 1 ? 'starter1H' : 'starter2H';
+      draftPlayers.forEach(p => { p[starterKey] = false; });
+
+      if (state.half === 2) {
+        const optimalIds = computeOptimal2HStarters(draftPlayers, state.courtIds);
+        draftPlayers.forEach(p => {
+          if (optimalIds.includes(p.id)) p.starter2H = true;
+        });
+      } else {
+        const active = draftPlayers.filter(p => p.active);
+        const p1 = active.filter(p => p.pod === 1).slice(0, 2);
+        const p2 = active.filter(p => p.pod === 2).slice(0, 2);
+        const p3 = active.filter(p => p.pod === 3).slice(0, 1);
+
+        const chosen = [...p1, ...p2, ...p3];
+        for (const candidate of active) {
+          if (chosen.length >= 5) break;
+          if (!chosen.includes(candidate)) chosen.push(candidate);
+        }
+        chosen.slice(0, 5).forEach(p => { p[starterKey] = true; });
+      }
+      renderRosterDrawer();
+    }
+
+    function applyRosterChangesToCourt() {
+      draftPlayers.forEach((p, i) => {
+        if (!p.name || !p.name.trim()) p.name = `Player ${i + 1}`;
+        else p.name = p.name.trim();
+      });
+
+      state.players = draftPlayers;
+
+      const starterKey = state.half === 1 ? 'starter1H' : 'starter2H';
+      const chosenStarters = state.players.filter(p => p.active && p[starterKey]).map(p => p.id);
+
+      if (chosenStarters.length > 0) {
+        state.courtIds = chosenStarters.slice(0, 5);
+      }
+      sanitizeCourtLineup();
+      state.players.forEach(p => {
+        if (state.courtIds.includes(p.id) && !(p.rotationsCount > 0)) {
+          p.rotationsCount = 1;
+        }
+      });
+      saveState();
+      closeRosterDrawer();
+      renderAll();
+    }
+
+    function renderRosterDrawer() {
+      const starterKey = state.half === 1 ? 'starter1H' : 'starter2H';
+      const activeList = draftPlayers.filter(p => p.active);
+      const starterList = activeList.filter(p => p[starterKey]);
+
+      document.getElementById('drawerActiveCount').textContent = `${activeList.length} ACTIVE PLAYERS`;
+      document.getElementById('drawerStarterCount').textContent = `${starterList.length} / 5 STARTERS (${state.half === 1 ? '1ST HALF' : '2ND HALF'})`;
+
+      const container = document.getElementById('drawerPodsContainer');
+      container.innerHTML = [1, 2, 3].map(podNum => {
+        const meta = POD_META[podNum];
+        const podPlayers = draftPlayers.filter(p => p.pod === podNum);
+
+        const headerColor = podNum === 1
+          ? 'text-amber-400 border-amber-500/30 bg-amber-500/10'
+          : podNum === 2
+            ? 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10'
+            : 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
+
+        return `
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between px-3 py-2 rounded-xl border ${headerColor} mb-3">
+                <span class="text-xs font-black uppercase tracking-wider">${meta.name}</span>
+                <span class="text-[11px] font-mono font-bold">${podPlayers.filter(x => x.active).length}/${podPlayers.length} IN</span>
+              </div>
+
+              <div class="space-y-2.5">
+                ${podPlayers.map(p => {
+                  const isStarter = p[starterKey];
+                  return `
+                    <div class="p-2.5 rounded-xl border ${p.active ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-100 opacity-60'}">
+                      <div class="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value="${p.name.replace(/"/g, '&quot;')}"
+                          oninput="updateDraftName('${p.id}', this.value)"
+                          class="w-full bg-slate-50 border border-slate-300 focus:border-amber-400 focus:outline-none rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-900"
+                          placeholder="Player name"
+                        />
+                        ${draftPlayers.length > 5 ? `
+                          <button onclick="removeDraftPlayer('${p.id}')" title="Remove Player" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/40">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        ` : ''}
+                      </div>
+
+                      <div class="mt-2 flex items-center justify-between gap-2">
+                        <button onclick="toggleDraftActive('${p.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${p.active ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-rose-100 text-rose-800 border border-rose-300'}">
+                          ${p.active ? 'ACTIVE (IN)' : 'OUT / AWAY'}
+                        </button>
+
+                        <button onclick="toggleDraftStarter('${p.id}')" ${!p.active ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${isStarter ? 'bg-red-600 text-white shadow shadow-red-600/30' : 'bg-slate-100 text-slate-500 hover:text-white disabled:opacity-30'}">
+                          ${isStarter ? '★ STARTER' : 'Bench Start'}
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <button onclick="addDraftPlayer(${podNum})" class="mt-3 w-full py-2 rounded-xl border border-dashed border-slate-300 hover:border-slate-400 text-xs font-bold text-slate-500 hover:text-white transition">
+              + Add Bench Player to Pod ${podNum}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. CONFIRMATION MODAL HANDLERS
+    // =========================================================================
+    function openConfirmModal(actionType) {
+      const modal = document.getElementById('confirmModal');
+      const title = document.getElementById('modalTitle');
+      const body = document.getElementById('modalBody');
+      const confirmBtn = document.getElementById('modalConfirmBtn');
+
+      if (actionType === 'endHalf1') {
+        title.textContent = 'End 1st Half Now?';
+        body.textContent = 'Ends the 1st Half early, resets the clock to 20:00 for the 2nd Half, and starts the players who finished the 1st Half on the bench.';
+        confirmBtn.onclick = () => {
+          closeConfirmModal();
+          executeEndHalfTransition();
+        };
+      } else if (actionType === 'endHalf2') {
+        title.textContent = 'End 2nd Half & Finish Game?';
+        body.textContent = 'Ends the 2nd Half so you can download the CSV, send stats via email, or reset for next week.';
+        confirmBtn.onclick = () => {
+          closeConfirmModal();
+          executeEndHalfTransition();
+        };
+      } else if (actionType === 'confirmFreshWeek') {
+        title.textContent = 'Confirm End Game & Start Fresh Week?';
+        body.textContent = 'This will clear today\'s match clock, rotation history, and court minutes so you are ready for next week (your custom player names and pods stay saved).';
+        confirmBtn.onclick = () => {
+          closeConfirmModal();
+          resetForFreshWeek();
+        };
+      } else if (actionType === 'resetHalf') {
+        title.textContent = `Reset ${state.half === 1 ? '1st' : '2nd'} Half Clock?`;
+        body.textContent = 'Resets the half clock to 20:00 and rotation timer to 04:00 without erasing cumulative game minutes.';
+        confirmBtn.onclick = () => {
+          pauseTimer();
+          state.gameFinished = false;
+          state.timeRemaining = 1200;
+          state.waveElapsedSec = 0;
+          state.waveCount = 1;
+          state.completedWaves = [];
+          state.plannedOverrides = {};
+          state.editingWaveNum = null;
+          state.warnChimePlayedForWave = false;
+          state.nowWhistlePlayedForWave = false;
+          state.players.forEach(p => { p.stintSec = 0; });
+          saveState();
+          closeConfirmModal();
+          renderAll();
+        };
+      } else if (actionType === 'resetMinutes') {
+        title.textContent = 'Reset All Player Minutes?';
+        body.textContent = 'Sets total game minutes and current shift stints back to 00:00 for all players.';
+        confirmBtn.onclick = () => {
+          state.players.forEach(p => {
+            p.totalSec = 0;
+            p.half1Sec = 0;
+            p.half2Sec = 0;
+            p.stintSec = 0;
+            p.rotationsCount = state.courtIds.includes(p.id) ? 1 : 0;
+          });
+          saveState();
+          closeConfirmModal();
+          renderAll();
+        };
+      } else if (actionType === 'resetDefaults') {
+        title.textContent = 'Restore Default 9 Players?';
+        body.textContent = 'Resets all pod names back to Thomas, Bobby, Eren, Eddie, Cian, Liam, Sam, Mack, and Fletcher.';
+        confirmBtn.onclick = () => {
+          draftPlayers = createDefaultPlayers();
+          renderRosterDrawer();
+          closeConfirmModal();
+        };
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 9. MAIN UI RENDERING
+    // =========================================================================
+    function getPodTheme(pod) {
+      if (pod === 1) {
+        return {
+          badge: 'bg-amber-50 text-amber-800 border-amber-300',
+          dot: 'bg-amber-400',
+          bar: 'bg-amber-500'
+        };
+      }
+      if (pod === 2) {
+        return {
+          badge: 'bg-sky-50 text-sky-800 border-sky-300',
+          dot: 'bg-cyan-400',
+          bar: 'bg-cyan-500'
+        };
+      }
+      return {
+        badge: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+        dot: 'bg-emerald-400',
+        bar: 'bg-emerald-500'
+      };
+    }
+
+    function updatePlayPauseUI() {
+      const btn = document.getElementById('btnStartPause');
+      const label = document.getElementById('startPauseLabel');
+      const iconPlay = document.getElementById('iconPlay');
+      const iconPause = document.getElementById('iconPause');
+
+      if (state.isRunning) {
+        btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-400', 'shadow-emerald-500/20');
+        btn.classList.add('bg-amber-500', 'hover:bg-amber-400', 'shadow-amber-500/20');
+        label.textContent = 'PAUSE';
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+      } else {
+        btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400', 'shadow-emerald-500/20');
+        btn.classList.remove('bg-amber-500', 'hover:bg-amber-400', 'shadow-amber-500/20');
+        label.textContent = state.timeRemaining === 0 ? 'DONE' : 'START CLOCK';
+        iconPlay.classList.remove('hidden');
+        iconPause.classList.add('hidden');
+      }
+    }
+
+    function renderHeaderControls() {
+      const b1 = document.getElementById('btnHalf1');
+      const b2 = document.getElementById('btnHalf2');
+      b1.className = state.half === 1
+        ? 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all bg-red-600 text-white shadow shadow-red-600/30'
+        : 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all text-slate-500 hover:text-white';
+      b2.className = state.half === 2
+        ? 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all bg-red-600 text-white shadow shadow-red-600/30'
+        : 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all text-slate-500 hover:text-white';
+
+      [180, 240, 300].forEach(val => {
+        const el = document.getElementById(`waveBtn${val}`);
+        el.className = state.waveIntervalSec === val
+          ? 'px-2 py-1 rounded-md text-[11px] font-mono font-extrabold bg-red-600 text-white transition'
+          : 'px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-500 hover:text-white transition';
+      });
+
+      const activeCount = state.players.filter(p => p.active).length;
+      const onCourt = state.courtIds.length;
+      const onBench = Math.max(0, activeCount - onCourt);
+      document.getElementById('activeRosterSubtitle').textContent =
+        `${activeCount} Active • ${onCourt} Court / ${onBench} Bench`;
+
+      document.getElementById('clockDisplay').textContent = formatTime(state.timeRemaining);
+      const secLeftInWave = getSecUntilNextRotation();
+      const waveTimerEl = document.getElementById('waveTimerDisplay');
+      const endHalfBtn = document.getElementById('btnEndHalf');
+      const endHalfLabel = document.getElementById('endHalfBtnLabel');
+      if (endHalfBtn && endHalfLabel) {
+        if (state.half === 1) {
+          endHalfLabel.textContent = state.timeRemaining === 0 ? 'START 2ND HALF' : 'END 1ST HALF';
+        } else {
+          endHalfLabel.textContent = state.gameFinished ? 'GAME COMPLETE' : 'END 2ND HALF';
+        }
+        if (state.timeRemaining === 0 && !state.gameFinished) {
+          endHalfBtn.className = 'inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl font-black text-xs tracking-wide bg-red-600 hover:bg-red-500 text-white border border-white/60 shadow-lg shadow-red-600/40 animate-pulse active:scale-95 transition';
+        } else {
+          endHalfBtn.className = 'inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl font-extrabold text-xs tracking-wide bg-red-600 hover:bg-red-500 text-white border border-red-400/30 shadow-md shadow-red-600/25 active:scale-95 transition';
+        }
+      }
+
+      if (state.timeRemaining === 0) {
+        waveTimerEl.textContent = state.half === 1 ? '1ST HALF COMPLETE • 00:00' : 'FULL TIME • 00:00';
+        waveTimerEl.className = 'text-[11px] font-mono font-black text-red-600 mt-1';
+      } else if (secLeftInWave === 0) {
+        waveTimerEl.textContent = 'ROTATION DUE NOW!';
+        waveTimerEl.className = 'text-[11px] font-mono font-black text-emerald-400 mt-1 animate-pulse';
+      } else {
+        waveTimerEl.textContent = `NEXT ROTATION: ${formatTime(secLeftInWave)}`;
+        waveTimerEl.className = secLeftInWave <= 30
+          ? 'text-[11px] font-mono font-black text-amber-400 mt-1 animate-pulse'
+          : 'text-[11px] font-mono font-bold text-amber-400 mt-1';
+      }
+    }
+
+    function renderWaveBanner(recommendations) {
+      const secLeftInWave = getSecUntilNextRotation();
+      const isHalfOver = state.timeRemaining === 0 || state.gameFinished;
+      const isDueNow = !isHalfOver && (secLeftInWave === 0 || Date.now() < state.subNowHighlightUntil);
+      const isPreWarn = !isHalfOver && !isDueNow && secLeftInWave <= 30;
+
+      const alertCard = document.getElementById('alertCard');
+      const urgencyText = document.getElementById('waveUrgencyText');
+      const statusTag = document.getElementById('waveStatusTag');
+      const standardActions = document.getElementById('standardWaveActions');
+      const endHalfActions = document.getElementById('endHalfBannerActions');
+      const endActionLabel = document.getElementById('btnBannerEndActionLabel');
+      const endActionBtn = document.getElementById('btnBannerEndAction');
+
+      document.getElementById('waveNumberText').textContent = `#${state.waveCount}`;
+
+      if (isHalfOver) {
+        standardActions.classList.add('hidden');
+        endHalfActions.classList.remove('hidden');
+        endHalfActions.classList.add('flex');
+      } else {
+        standardActions.classList.remove('hidden');
+        endHalfActions.classList.add('hidden');
+        endHalfActions.classList.remove('flex');
+      }
+
+      alertCard.className = 'rounded-2xl border p-3.5 sm:p-4 transition-all duration-300 ';
+      if (isHalfOver && state.half === 1) {
+        alertCard.className += 'bg-red-50 border-red-400 alert-glow-now';
+        statusTag.textContent = '1ST HALF BUZZER • 00:00';
+        statusTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-red-600 text-white';
+        urgencyText.className = 'text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900';
+        urgencyText.textContent = '1st Half Complete — Tap End 1st Half to start 2H with bench players';
+        endActionLabel.textContent = 'END 1ST HALF → START 2H';
+        endActionBtn.onclick = () => executeEndHalfTransition();
+      } else if (isHalfOver && state.half === 2) {
+        alertCard.className += 'bg-red-50 border-red-400 alert-glow-now';
+        statusTag.textContent = 'FULL TIME • 00:00';
+        statusTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider bg-red-600 text-white';
+        urgencyText.className = 'text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900';
+        urgencyText.textContent = '2nd Half Complete — Download CSV, Email Stats, or End Game for a Fresh Week';
+        endActionLabel.textContent = 'END GAME & EXPORT / RESET';
+        endActionBtn.onclick = () => openExportCsvModal(true);
+      } else if (isDueNow) {
+        statusTag.textContent = 'AUTO-FAIRNESS QUEUE';
+        statusTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700';
+        alertCard.className += 'bg-emerald-50 border-emerald-500 alert-glow-now';
+        urgencyText.className = 'text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-800 animate-pulse';
+        urgencyText.textContent = 'ROTATION DUE! CALL SUBS TO SCORER\'S TABLE & TAP CONFIRM';
+      } else if (isPreWarn) {
+        statusTag.textContent = 'AUTO-FAIRNESS QUEUE';
+        statusTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700';
+        alertCard.className += 'bg-amber-50 border-amber-500 alert-glow-warn';
+        urgencyText.className = 'text-xs sm:text-sm font-black uppercase tracking-wider text-amber-800 animate-pulse';
+        urgencyText.textContent = `PREPARE SUBS IN ${secLeftInWave}s • ${recommendations.reason}`;
+      } else if (state.timeRemaining <= Math.max(0, state.waveIntervalSec - state.waveElapsedSec)) {
+        statusTag.textContent = 'FINAL SHIFT OF HALF';
+        statusTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-red-600 text-white border border-red-500';
+        alertCard.className += 'bg-white border-slate-200';
+        urgencyText.className = 'text-xs font-bold text-slate-700';
+        urgencyText.textContent = `Final shift (${formatTime(secLeftInWave)} left in half) • ${recommendations.reason}`;
+      } else {
+        statusTag.textContent = 'AUTO-FAIRNESS QUEUE';
+        statusTag.className = 'px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700';
+        alertCard.className += 'bg-white border-slate-200';
+        urgencyText.className = 'text-xs font-bold text-slate-700';
+        urgencyText.textContent = `Up next in ${formatTime(secLeftInWave)} • ${recommendations.reason}`;
+      }
+
+      const container = document.getElementById('recommendedSubsContainer');
+      if (recommendations.subOut.length > 0 && recommendations.subIn.length > 0) {
+        const inBadges = recommendations.subIn.map(p =>
+          `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-black text-xs">
+            ▲ IN: ${p.name} <span class="text-[10px] font-mono opacity-80">(${formatTime(p.totalSec)})</span>
+          </span>`
+        ).join('');
+
+        const outBadges = recommendations.subOut.map(p =>
+          `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 font-black text-xs">
+            ▼ OUT: ${p.name} <span class="text-[10px] font-mono opacity-80">(${formatTime(p.totalSec)})</span>
+          </span>`
+        ).join('');
+
+        container.innerHTML = `${inBadges}${outBadges}`;
+      } else {
+        container.innerHTML = `<span class="text-xs font-semibold text-slate-500">${recommendations.reason}</span>`;
+      }
+    }
+
+    function renderCourtAndBench(recommendations) {
+      const subOutIds = new Set(recommendations.subOut.map(p => p.id));
+      const subInIds = new Set(recommendations.subIn.map(p => p.id));
+      const secLeftInWave = getSecUntilNextRotation();
+      const isUrgent = secLeftInWave <= 30;
+
+      const courtPlayers = state.players.filter(p => p.active && state.courtIds.includes(p.id));
+      const benchPlayers = state.players.filter(p => p.active && !state.courtIds.includes(p.id));
+      const inactivePlayers = state.players.filter(p => !p.active);
+
+      document.getElementById('courtCountBadge').textContent = `${courtPlayers.length} ACTIVE`;
+      document.getElementById('benchCountBadge').textContent = `${benchPlayers.length} READY`;
+
+      const podCounts = { 1: 0, 2: 0, 3: 0 };
+      courtPlayers.forEach(p => { podCounts[p.pod]++; });
+
+      document.getElementById('courtPodSummary').innerHTML = `
+        <div class="rounded-xl bg-amber-50/80 border border-amber-200 py-1.5 px-2">
+          <div class="text-[10px] font-bold text-amber-800 uppercase">Talls (P1)</div>
+          <div class="text-sm font-mono font-extrabold text-slate-900">${podCounts[1]} <span class="text-xs text-slate-500 font-normal">on</span></div>
+        </div>
+        <div class="rounded-xl bg-sky-50/80 border border-sky-200 py-1.5 px-2">
+          <div class="text-[10px] font-bold text-sky-800 uppercase">Fasts (P2)</div>
+          <div class="text-sm font-mono font-extrabold text-slate-900">${podCounts[2]} <span class="text-xs text-slate-500 font-normal">on</span></div>
+        </div>
+        <div class="rounded-xl bg-emerald-50/80 border border-emerald-200 py-1.5 px-2">
+          <div class="text-[10px] font-bold text-emerald-800 uppercase">All-Round (P3)</div>
+          <div class="text-sm font-mono font-extrabold text-slate-900">${podCounts[3]} <span class="text-xs text-slate-500 font-normal">on</span></div>
+        </div>
+      `;
+
+      document.getElementById('courtGrid').innerHTML = courtPlayers.map(p => {
+        const theme = getPodTheme(p.pod);
+        const isLocked = state.lockedIds.includes(p.id);
+        const isSubOut = !isLocked && subOutIds.has(p.id);
+        const isSelected = state.selectedSwapId === p.id;
+
+        let borderClass = 'border-slate-200 hover:border-slate-400 bg-slate-900/60';
+        if (isSelected) {
+          borderClass = 'border-indigo-400 ring-2 ring-indigo-500/40 bg-indigo-950/40';
+        } else if (isLocked) {
+          borderClass = 'border-amber-500/60 bg-amber-50/70';
+        } else if (isSubOut && isUrgent) {
+          borderClass = 'border-rose-500 bg-rose-50';
+        } else if (isSubOut) {
+          borderClass = 'border-rose-500/45 bg-slate-50';
+        }
+
+        return `
+          <div onclick="handleCardTapForSwap('${p.id}')" class="cursor-pointer rounded-2xl border ${borderClass} p-3.5 transition-all active:scale-[0.99] flex flex-col justify-between select-none">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full ${theme.dot}"></span>
+                    <span class="text-lg font-black text-slate-900 tracking-tight">${p.name}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 mt-1">
+                    <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${theme.badge}">
+                      ${POD_META[p.pod].short}
+                    </span>
+                    <span class="text-[10px] font-mono text-slate-500">Stint: ${formatTime(p.stintSec)}</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1">
+                  <button onclick="togglePlayerLock(event, '${p.id}')" title="${isLocked ? 'Unpin Player' : 'Pin / Hold on Court (Skip Sub)'}" class="p-1.5 rounded-lg border transition ${isLocked ? 'bg-amber-500 text-black border-amber-400' : 'bg-white text-slate-500 border-slate-200 hover:text-amber-300'}">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                  </button>
+
+                  <button onclick="markPlayerOutMidGame(event, '${p.id}')" title="Sideline Player (Foul Trouble / Injury)" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-rose-400 hover:border-rose-800 transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                ${isLocked
+                  ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">HELD ON COURT</span>`
+                  : isSubOut
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300 ${isUrgent ? 'animate-pulse' : ''}">NEXT SUB OUT</span>`
+                    : `<span class="text-[11px] font-semibold text-emerald-700">Active</span>`
+                }
+              </div>
+
+              <div class="text-right">
+                <span class="font-mono text-xs font-extrabold text-slate-800">${formatTime(p.totalSec)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const benchP2 = benchPlayers.filter(p => p.pod === 2);
+      const benchP3 = benchPlayers.filter(p => p.pod === 3);
+      const pairBadge = document.getElementById('benchPairBadge');
+      if (benchP2.length >= 2) {
+        pairBadge.textContent = `Fast Pair: ${benchP2.slice(0, 2).map(x => x.name).join(' & ')}`;
+      } else if (benchP3.length >= 2) {
+        pairBadge.textContent = `All-Round Pair: ${benchP3.slice(0, 2).map(x => x.name).join(' & ')}`;
+      } else {
+        pairBadge.textContent = `${benchPlayers.length} Resting`;
+      }
+
+      const sortedBench = [...benchPlayers].sort((a, b) => {
+        const aIn = subInIds.has(a.id) ? 0 : 1;
+        const bIn = subInIds.has(b.id) ? 0 : 1;
+        if (aIn !== bIn) return aIn - bIn;
+        return a.totalSec - b.totalSec;
+      });
+
+      document.getElementById('benchGrid').innerHTML = sortedBench.map(p => {
+        const theme = getPodTheme(p.pod);
+        const isSubIn = subInIds.has(p.id);
+        const isSelected = state.selectedSwapId === p.id;
+
+        let borderClass = 'border-slate-200 hover:border-slate-400 bg-slate-50';
+        if (isSelected) {
+          borderClass = 'border-indigo-400 ring-2 ring-indigo-500/40 bg-indigo-950/40';
+        } else if (isSubIn && isUrgent) {
+          borderClass = 'border-emerald-400 bg-emerald-50';
+        } else if (isSubIn) {
+          borderClass = 'border-emerald-500/45 bg-slate-900/60';
+        }
+
+        return `
+          <div onclick="handleCardTapForSwap('${p.id}')" class="cursor-pointer rounded-2xl border ${borderClass} p-3 transition-all active:scale-[0.99] flex items-center justify-between gap-2.5 select-none">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center font-black text-xs text-slate-700 shrink-0">
+                ${p.name.slice(0, 2).toUpperCase()}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm sm:text-base font-extrabold text-slate-900 truncate">${p.name}</span>
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${theme.badge}">
+                    ${POD_META[p.pod].short}
+                  </span>
+                </div>
+                <div class="mt-1">
+                  ${isSubIn
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 ${isUrgent ? 'animate-pulse' : ''}">
+                        ON DECK • NEXT SUB IN
+                       </span>`
+                    : `<span class="text-[11px] font-medium text-slate-400">Resting on bench</span>`
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="text-right">
+                <div class="font-mono text-xs font-extrabold text-slate-700">${formatTime(p.totalSec)}</div>
+                <div class="text-[10px] font-bold text-slate-400 uppercase">${isSelected ? 'Selected' : 'Swap'}</div>
+              </div>
+              <button onclick="markPlayerOutMidGame(event, '${p.id}')" title="Mark Player Out / Absent" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 hover:text-rose-400 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const inactiveSection = document.getElementById('inactiveSection');
+      if (inactivePlayers.length > 0) {
+        inactiveSection.classList.remove('hidden');
+        document.getElementById('inactiveCount').textContent = inactivePlayers.length;
+        document.getElementById('inactiveGrid').innerHTML = inactivePlayers.map(p => `
+          <button onclick="reactivatePlayerMidGame('${p.id}')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-500 hover:text-emerald-300 flex items-center gap-1.5 transition">
+            <span>${p.name}</span>
+            <span class="text-[10px] text-emerald-400">+ IN</span>
+          </button>
+        `).join('');
+      } else {
+        inactiveSection.classList.add('hidden');
+      }
+
+      const manualBar = document.getElementById('manualSwapBar');
+      if (state.selectedSwapId) {
+        const selP = state.players.find(p => p.id === state.selectedSwapId);
+        if (selP) {
+          const targetZone = state.courtIds.includes(selP.id) ? 'Active Bench' : 'On Court';
+          document.getElementById('manualSwapText').textContent =
+            `Selected ${selP.name} — tap any player on ${targetZone} to execute immediate 1-for-1 swap.`;
+          manualBar.classList.remove('hidden');
+        }
+      } else {
+        manualBar.classList.add('hidden');
+      }
+    }
+
+    function renderFairnessSummary() {
+      const activePlayers = state.players.filter(p => p.active);
+      const count = Math.max(1, activePlayers.length);
+      const fairShareMins = Math.round((200 / count) * 10) / 10;
+      const benchmarkSec = Math.max(60, (200 / count) * 60);
+
+      document.getElementById('fairnessTargetNote').textContent =
+        `With ${activePlayers.length} active players, exact equal share is ~${fairShareMins} mins per game • Auto-rebalances live`;
+
+      document.getElementById('fairnessGrid').innerHTML = activePlayers.map(p => {
+        const theme = getPodTheme(p.pod);
+        const pct = Math.min(100, Math.round((p.totalSec / benchmarkSec) * 100));
+        const isOnCourt = state.courtIds.includes(p.id);
+
+        return `
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full ${theme.dot} shrink-0"></span>
+                <span class="text-sm font-extrabold text-slate-900 truncate">${p.name}</span>
+                ${isOnCourt ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-100 text-emerald-800 uppercase">Court</span>' : ''}
+              </div>
+              <div class="font-mono text-xs sm:text-sm font-extrabold text-slate-800 shrink-0">
+                ${formatTime(p.totalSec)} <span class="text-[10px] font-normal text-slate-400">/ ~${Math.round(fairShareMins)}m</span>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-100 mt-2 overflow-hidden">
+              <div class="h-full rounded-full ${theme.bar} transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleEditPlanWave(waveNum, currentSimulatedCourtIds) {
+      if (state.editingWaveNum === waveNum) {
+        state.editingWaveNum = null;
+      } else {
+        state.editingWaveNum = waveNum;
+        if (!state.plannedOverrides[waveNum]) {
+          state.plannedOverrides[waveNum] = [...currentSimulatedCourtIds];
+        }
+      }
+      saveState();
+      renderAll();
+    }
+
+    function togglePlayerInPlannedWave(waveNum, playerId) {
+      const activePlayers = state.players.filter(p => p.active);
+      const targetSize = Math.min(5, activePlayers.length);
+      let list = Array.isArray(state.plannedOverrides[waveNum])
+        ? [...state.plannedOverrides[waveNum]]
+        : [];
+
+      const idx = list.indexOf(playerId);
+      if (idx !== -1) {
+        list.splice(idx, 1);
+      } else {
+        if (list.length >= targetSize) {
+          // Replace the earliest-listed non-locked player so user can tap-to-toggle smoothly
+          const replaceIdx = list.findIndex(id => !state.lockedIds.includes(id));
+          if (replaceIdx !== -1) {
+            list.splice(replaceIdx, 1);
+          } else {
+            list.shift();
+          }
+        }
+        list.push(playerId);
+      }
+
+      state.plannedOverrides[waveNum] = list;
+      saveState();
+      renderAll();
+    }
+
+    function resetPlannedWaveOverride(waveNum) {
+      if (state.plannedOverrides && state.plannedOverrides[waveNum]) {
+        delete state.plannedOverrides[waveNum];
+      }
+      state.editingWaveNum = null;
+      saveState();
+      renderAll();
+    }
+
+    function resetAllPlannedOverrides() {
+      state.plannedOverrides = {};
+      state.editingWaveNum = null;
+      saveState();
+      renderAll();
+    }
+
+    function toggleRotationPlanAccordion() {
+      state.isPlanExpanded = !state.isPlanExpanded;
+      saveState();
+      applyRotationPlanAccordionState();
+    }
+
+    function applyRotationPlanAccordionState() {
+      const body = document.getElementById('rotationPlanBody');
+      const chevron = document.getElementById('rotationPlanChevron');
+      const label = document.getElementById('rotationPlanToggleLabel');
+      if (!body || !chevron || !label) return;
+
+      if (state.isPlanExpanded) {
+        body.classList.remove('hidden');
+        chevron.classList.add('rotate-180');
+        label.textContent = 'Hide Plan';
+      } else {
+        body.classList.add('hidden');
+        chevron.classList.remove('rotate-180');
+        label.textContent = 'Show Plan';
+      }
+    }
+
+    function renderCollapsibleRotationPlan() {
+      applyRotationPlanAccordionState();
+
+      const { waves, projectedPlayers } = simulateFullGameProjection();
+      const playerMap = new Map(state.players.map(p => [p.id, p]));
+
+      const activeCount = Math.max(1, projectedPlayers.filter(p => p.active).length);
+      const idealSec = Math.round((200 / activeCount) * 60);
+
+      document.getElementById('rotationPlanHeaderTitle').textContent =
+        `ROTATION PLAN (${waves.length} ROTATIONS)`;
+      document.getElementById('projectedSummaryNote').textContent =
+        `${state.half === 1 ? '1H + Simulated 2H' : '2H Final'} • Exact fair share: ${formatTime(idealSec)}`;
+      document.getElementById('currentHalfWaveLabel').textContent =
+        `${state.half === 1 ? '1ST HALF' : '2ND HALF'} ROTATION TIMELINE`;
+
+      // Render End-of-Game 40-Min Projection Grid grouped by Pod
+      const activeProjected = projectedPlayers.filter(p => p.active);
+      document.getElementById('projectedMinutesGrid').innerHTML = [1, 2, 3].map(podNum => {
+        const meta = POD_META[podNum];
+        const podPlayers = activeProjected.filter(p => p.pod === podNum);
+        const headerColor = podNum === 1 ? 'text-amber-700' : podNum === 2 ? 'text-sky-700' : 'text-emerald-700';
+
+        return `
+          <div class="rounded-xl bg-white border border-slate-200 p-3">
+            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-200">
+              <span class="text-[11px] font-black uppercase tracking-wider ${headerColor}">${meta.name}</span>
+              <span class="text-[10px] font-mono text-slate-400">40:00 Total</span>
+            </div>
+            <div class="space-y-2">
+              ${podPlayers.map(p => {
+                const diffSec = p.endOfGameSec - idealSec;
+                const diffMins = Math.round(diffSec / 60);
+                const diffLabel = diffMins === 0 ? 'Even' : diffMins > 0 ? `+${diffMins}m` : `${diffMins}m`;
+                const diffColor = Math.abs(diffMins) <= 2
+                  ? 'text-emerald-700 bg-emerald-50 border-emerald-300'
+                  : 'text-amber-800 bg-amber-50 border-amber-300';
+                const pct = Math.min(100, Math.round((p.endOfGameSec / 2400) * 100));
+                const theme = getPodTheme(p.pod);
+
+                return `
+                  <div>
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-extrabold text-slate-900 truncate pr-2">${p.name}</span>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="px-1.5 py-0.5 rounded border text-[9px] font-mono font-bold ${diffColor}">${diffLabel}</span>
+                        <span class="font-mono font-black text-slate-900">${formatTime(p.endOfGameSec)}</span>
+                      </div>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-100 mt-1 overflow-hidden">
+                      <div class="h-full rounded-full ${theme.bar}" style="width: ${pct}%"></div>
+                    </div>
+                    ${state.half === 1 ? `
+                      <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-0.5">
+                        <span>1H: ${formatTime(p.endOfHalf1Sec)}</span>
+                        <span>2H: ${formatTime(p.endOfGameSec - p.endOfHalf1Sec)}</span>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Show/hide global reset overrides button if any custom overrides exist for upcoming rotations
+      const upcomingWaveNums = new Set(waves.filter(w => w.status === 'upcoming').map(w => w.waveNum));
+      const hasActiveOverrides = Object.keys(state.plannedOverrides || {}).some(k => upcomingWaveNums.has(Number(k)));
+      const customBadge = document.getElementById('customOverridesBadge');
+      const resetAllBtn = document.getElementById('btnResetAllPlanEdits');
+      if (customBadge && resetAllBtn) {
+        if (hasActiveOverrides) {
+          customBadge.classList.remove('hidden');
+          resetAllBtn.classList.remove('hidden');
+        } else {
+          customBadge.classList.add('hidden');
+          resetAllBtn.classList.add('hidden');
+        }
+      }
+
+      // Render Wave-by-Wave Timeline Cards
+      const activePlayersList = state.players.filter(p => p.active);
+      const targetCourtCount = Math.min(5, activePlayersList.length);
+      const timelineEl = document.getElementById('rotationPlanTimeline');
+
+      timelineEl.innerHTML = waves.map(w => {
+        const isCompleted = w.status === 'completed';
+        const isActive = w.status === 'active';
+        const isUpcoming = w.status === 'upcoming';
+        const isEditing = isUpcoming && state.editingWaveNum === w.waveNum;
+        const hasOverride = isUpcoming && !!state.plannedOverrides[w.waveNum];
+
+        let cardStyle = 'border-slate-200 bg-slate-50';
+        let badgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-700">UPCOMING</span>`;
+
+        if (isCompleted) {
+          cardStyle = 'border-slate-200 bg-slate-100/80 opacity-60';
+          badgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-500">✓ COMPLETED</span>`;
+        } else if (isActive) {
+          cardStyle = 'border-emerald-500/70 bg-emerald-50/70 ring-1 ring-emerald-500/30';
+          badgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-black">ON FLOOR NOW</span>`;
+        } else if (isEditing) {
+          cardStyle = 'border-indigo-400 bg-indigo-50/80 ring-1 ring-indigo-500/40';
+          badgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500 text-white">EDITING LINEUP</span>`;
+        } else if (hasOverride) {
+          cardStyle = 'border-indigo-500/60 bg-slate-900/60';
+          badgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-red-600 border border-indigo-500/40">CUSTOM</span>`;
+        }
+
+        const subInNames = w.subInIds.map(id => playerMap.get(id)?.name).filter(Boolean);
+        const subOutNames = w.subOutIds.map(id => playerMap.get(id)?.name).filter(Boolean);
+
+        const courtPills = w.courtIds.map(id => {
+          const p = playerMap.get(id);
+          if (!p) return '';
+          const theme = getPodTheme(p.pod);
+          const isLocked = state.lockedIds.includes(p.id);
+          const isNewIn = w.subInIds.includes(p.id);
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-bold ${isNewIn ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-white border-slate-200 text-slate-800'}">
+              <span class="w-2 h-2 rounded-full ${theme.dot}"></span>
+              <span>${p.name}</span>
+              ${isLocked ? '<span class="text-[9px] font-black text-amber-400" title="Pinned on Court">PIN</span>' : ''}
+            </span>
+          `;
+        }).join('');
+
+        let subActionRow = '';
+        if (isActive) {
+          subActionRow = `<span class="text-[11px] font-semibold text-emerald-700">Current active shift on court</span>`;
+        } else if (subInNames.length > 0 || subOutNames.length > 0) {
+          subActionRow = `
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+              ${subInNames.length > 0 ? `<span class="font-extrabold text-emerald-700">▲ IN: ${subInNames.join(', ')}</span>` : ''}
+              ${subOutNames.length > 0 ? `<span class="font-extrabold text-rose-700">▼ OUT: ${subOutNames.join(', ')}</span>` : ''}
+            </div>
+          `;
+        } else {
+          subActionRow = `<span class="text-[11px] text-slate-400">No substitutions scheduled</span>`;
+        }
+
+        // Inline editor panel for upcoming rotations
+        let editorDrawerHtml = '';
+        if (isEditing) {
+          const draftIds = Array.isArray(state.plannedOverrides[w.waveNum])
+            ? state.plannedOverrides[w.waveNum]
+            : [...w.courtIds];
+          const selectedCount = draftIds.length;
+          const isCompleteSelection = selectedCount === targetCourtCount;
+
+          const playerButtonsHtml = activePlayersList.map(p => {
+            const theme = getPodTheme(p.pod);
+            const isSelected = draftIds.includes(p.id);
+            const isLocked = state.lockedIds.includes(p.id);
+            return `
+              <button
+                type="button"
+                onclick="togglePlayerInPlannedWave(${w.waveNum}, '${p.id}')"
+                class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition ${
+                  isSelected
+                    ? 'bg-emerald-50 border-emerald-500 text-slate-900 shadow-sm'
+                    : 'bg-white border-slate-200 text-slate-500 hover:border-slate-400 hover:text-slate-900'
+                }"
+              >
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2 h-2 rounded-full ${theme.dot} shrink-0"></span>
+                  <span class="text-xs font-extrabold truncate">${p.name}</span>
+                  ${isLocked ? '<span class="text-[9px] font-black text-amber-400">PIN</span>' : ''}
+                </div>
+                <span class="text-[10px] font-mono font-black px-1.5 py-0.5 rounded ${
+                  isSelected ? 'bg-emerald-500 text-black' : 'bg-slate-100 text-slate-400'
+                }">
+                  ${isSelected ? 'ON' : 'BENCH'}
+                </span>
+              </button>
+            `;
+          }).join('');
+
+          editorDrawerHtml = `
+            <div class="mt-3 pt-3 border-t border-indigo-500/30">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-extrabold text-indigo-900">
+                    Select ${targetCourtCount} players on court for Rotation #${w.waveNum}:
+                  </span>
+                  <span class="px-2 py-0.5 rounded-md font-mono text-[11px] font-black ${
+                    isCompleteSelection
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                      : 'bg-amber-100 text-amber-800 border border-amber-300'
+                  }">
+                    ${selectedCount} / ${targetCourtCount} SELECTED
+                  </span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onclick="resetPlannedWaveOverride(${w.waveNum})"
+                    class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 border border-slate-300 transition"
+                  >
+                    Auto-Balance
+                  </button>
+                  <button
+                    type="button"
+                    onclick="toggleEditPlanWave(${w.waveNum}, ${JSON.stringify(w.courtIds).replace(/"/g, '&quot;')})"
+                    class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-extrabold text-white transition"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+                ${playerButtonsHtml}
+              </div>
+              ${!isCompleteSelection ? `
+                <p class="text-[11px] text-amber-300 font-semibold mt-2">
+                  Pick ${targetCourtCount - selectedCount} more player${targetCourtCount - selectedCount === 1 ? '' : 's'} to apply this custom rotation.
+                </p>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        const editBtnHtml = isUpcoming ? `
+          <button
+            type="button"
+            onclick="toggleEditPlanWave(${w.waveNum}, ${JSON.stringify(w.courtIds).replace(/"/g, '&quot;')})"
+            class="px-2.5 py-1.5 rounded-xl border text-[11px] font-extrabold transition shrink-0 ${
+              isEditing
+                ? 'bg-indigo-600 border-indigo-400 text-white'
+                : hasOverride
+                  ? 'bg-indigo-500/20 border-indigo-500/50 text-red-600 hover:bg-indigo-500/30'
+                  : 'bg-white border-slate-300 text-slate-700 hover:border-indigo-400 hover:text-indigo-200'
+            }"
+          >
+            ${isEditing ? 'Close' : 'Edit'}
+          </button>
+        ` : '';
+
+        return `
+          <div class="rounded-2xl border ${cardStyle} p-3 sm:p-3.5 transition-all">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              
+              <div class="flex items-center gap-3 shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-white border border-slate-200 flex flex-col items-center justify-center">
+                  <span class="text-[8px] font-bold uppercase text-slate-400 leading-none">ROTATION</span>
+                  <span class="font-mono text-sm font-black ${isActive ? 'text-emerald-400' : 'text-slate-800'}">#${w.waveNum}</span>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-xs sm:text-sm font-extrabold text-slate-900">
+                      ${formatTime(w.startClock)} – ${formatTime(w.endClock)}
+                    </span>
+                    ${badgeHtml}
+                  </div>
+                  <div class="mt-1">
+                    ${subActionRow}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 lg:justify-end">
+                ${courtPills}
+                ${editBtnHtml}
+              </div>
+
+            </div>
+            ${editorDrawerHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      const recommendations = computeSmartWaveRecommendations();
+      renderHeaderControls();
+      renderWaveBanner(recommendations);
+      renderCourtAndBench(recommendations);
+      renderFairnessSummary();
+      renderCollapsibleRotationPlan();
+    }
+
+
+    // =========================================================================
+    // 10. END OF GAME: HISTORICAL CSV EXPORT, EMAIL SUMMARY & FRESH WEEK RESET
+    // =========================================================================
+    function openExportCsvModal(isEndOfGame = false) {
+      const titleEl = document.getElementById('endGameModalTitle');
+      if (titleEl) {
+        titleEl.textContent = isEndOfGame ? 'Full Time — End Game & Save Stats' : 'End Game & Save Stats';
+      }
+
+      const feedbackEl = document.getElementById('exportActionFeedback');
+      if (feedbackEl) {
+        feedbackEl.classList.add('hidden');
+        feedbackEl.textContent = '';
+      }
+
+      const dateInput = document.getElementById('exportGameDate');
+      if (dateInput && !dateInput.value) {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        dateInput.value = `${yyyy}-${mm}-${dd}`;
+      }
+
+      const savedEmail = localStorage.getItem('kvjbc_saved_coach_email');
+      const emailInput = document.getElementById('exportRecipientEmail');
+      if (emailInput && !emailInput.value && savedEmail) {
+        emailInput.value = savedEmail;
+      }
+
+      const activeCount = state.players.filter(p => p.active).length;
+      const totalRotations = state.players.reduce((sum, p) => sum + (p.rotationsCount || 0), 0);
+      const totalCourtSec = state.players.reduce((sum, p) => sum + (p.totalSec || 0), 0);
+
+      const previewEl = document.getElementById('exportPreviewSummary');
+      if (previewEl) {
+        previewEl.innerHTML = `
+          <div class="flex justify-between"><span class="text-slate-500">Roster Included:</span><span class="font-bold text-slate-900">${state.players.length} players (${activeCount} active)</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Total Player Rotations Logged:</span><span class="font-mono font-bold text-emerald-700">${totalRotations}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Total Court Time Tracked:</span><span class="font-mono font-bold text-slate-900">${formatTime(totalCourtSec)}</span></div>
+        `;
+      }
+
+      const modal = document.getElementById('exportCsvModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeExportCsvModal() {
+      const modal = document.getElementById('exportCsvModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function showExportFeedback(msg) {
+      const feedbackEl = document.getElementById('exportActionFeedback');
+      if (!feedbackEl) return;
+      feedbackEl.textContent = msg;
+      feedbackEl.classList.remove('hidden');
+    }
+
+    function escapeCsvField(val) {
+      const str = String(val ?? '');
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    function buildGameCsvData() {
+      const gameDate = document.getElementById('exportGameDate')?.value || new Date().toISOString().slice(0, 10);
+      const opponent = (document.getElementById('exportOpponent')?.value || '').trim();
+      const cadenceMin = Math.round(state.waveIntervalSec / 60);
+
+      const headers = [
+        'Game Date',
+        'Opponent / Round',
+        'Player Name',
+        'Pod',
+        'Status',
+        'Rotation Cadence (min)',
+        'Number of Rotations',
+        '1st Half Court Time (MM:SS)',
+        '2nd Half Court Time (MM:SS)',
+        'Total Court Time (MM:SS)',
+        'Total Court Minutes (Decimal)',
+        'Total Court Seconds'
+      ];
+
+      const rows = state.players.map(p => {
+        const podLabel = POD_META[p.pod] ? POD_META[p.pod].name : `Pod ${p.pod}`;
+        const status = p.active ? 'Active' : 'Out';
+        const rotations = p.rotationsCount || 0;
+        const h1Sec = p.half1Sec || 0;
+        const h2Sec = p.half2Sec || 0;
+        const totSec = p.totalSec || 0;
+        const decimalMins = (totSec / 60).toFixed(2);
+
+        return [
+          gameDate,
+          opponent || 'N/A',
+          p.name,
+          podLabel,
+          status,
+          cadenceMin,
+          rotations,
+          formatTime(h1Sec),
+          formatTime(h2Sec),
+          formatTime(totSec),
+          decimalMins,
+          totSec
+        ].map(escapeCsvField).join(',');
+      });
+
+      const csvContent = [headers.map(escapeCsvField).join(','), ...rows].join('\r\n');
+      return { gameDate, opponent, cadenceMin, csvContent };
+    }
+
+    function downloadGameCsv() {
+      const { gameDate, opponent, csvContent } = buildGameCsvData();
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const safeOpponent = opponent ? '_' + opponent.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
+      const filename = `kvjbc_rotations_game_summary_${gameDate}${safeOpponent}.csv`;
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showExportFeedback(`CSV downloaded (${filename}). Tap "END GAME & START FRESH WEEK" when ready to clear for next week.`);
+    }
+
+    function emailGameSummary() {
+      const { gameDate, opponent, cadenceMin, csvContent } = buildGameCsvData();
+      const recipient = (document.getElementById('exportRecipientEmail')?.value || '').trim();
+      if (recipient) {
+        try {
+          localStorage.setItem('kvjbc_saved_coach_email', recipient);
+        } catch (e) {}
+      }
+
+      const subject = `KVJBC Rotations Summary — ${gameDate}${opponent ? ' (' + opponent + ')' : ''}`;
+
+      const playerLines = state.players.map(p => {
+        const podShort = POD_META[p.pod] ? POD_META[p.pod].short : `Pod ${p.pod}`;
+        const status = p.active ? 'Active' : 'Out';
+        return `• ${p.name} (${podShort} | ${status}) — Rotations: ${p.rotationsCount || 0} | 1H: ${formatTime(p.half1Sec || 0)} | 2H: ${formatTime(p.half2Sec || 0)} | Total: ${formatTime(p.totalSec || 0)}`;
+      }).join('\n');
+
+      const bodyText = [
+        `KVJBC Rotations — Post-Game Court Time Summary`,
+        `Date: ${gameDate}`,
+        `Opponent / Round: ${opponent || 'N/A'}`,
+        `Rotation Cadence: ${cadenceMin} mins`,
+        ``,
+        `PLAYER SUMMARY:`,
+        playerLines,
+        ``,
+        `--- CSV DATA (Copy & paste into Excel / Google Sheets) ---`,
+        csvContent
+      ].join('\n');
+
+      const mailtoUrl = `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+      window.location.href = mailtoUrl;
+
+      showExportFeedback('Opened your email app with the full game summary and CSV data. Tap "END GAME & START FRESH WEEK" when ready to reset.');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateMuteUI();
+      updatePlayPauseUI();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
