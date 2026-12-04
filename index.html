@@ -127,6 +127,18 @@
             </div>
           </div>
 
+          <!-- Subs Per Rotation Selector (Auto / 1 / 2 / 3 / All) -->
+          <div class="flex flex-col items-start">
+            <span class="text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Subs / Rotation</span>
+            <div class="inline-flex rounded-lg bg-white p-0.5 border border-slate-200">
+              <button onclick="setSubsPerRotation('auto')" id="subCountBtn_auto" title="Auto: 2 subs when 3+ on bench, 1 sub when 1-2 on bench" class="px-2 py-1 rounded-md text-[11px] font-mono font-extrabold bg-red-600 text-white transition">Auto</button>
+              <button onclick="setSubsPerRotation(1)" id="subCountBtn_1" title="Rotate 1 player at a time" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition">1</button>
+              <button onclick="setSubsPerRotation(2)" id="subCountBtn_2" title="Sub 2 players at once (e.g., 2 then 2 with 9 players)" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition">2</button>
+              <button onclick="setSubsPerRotation(3)" id="subCountBtn_3" title="Sub 3 players at once" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition">3</button>
+              <button onclick="setSubsPerRotation('all')" id="subCountBtn_all" title="Sub all available bench players at once (e.g., both bench players with 7 players)" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition">All</button>
+            </div>
+          </div>
+
           <div class="h-8 w-px bg-slate-100 hidden sm:block"></div>
 
           <!-- Clock Sync -20s -->
@@ -483,9 +495,9 @@
           </button>
         </div>
 
-        <!-- Starter Count & Validation Bar -->
+        <!-- Starter Count & Rotation Style Bar -->
         <div class="my-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2">
             <span id="drawerActiveCount" class="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-700 font-mono text-xs font-extrabold">
               9 ACTIVE PLAYERS
             </span>
@@ -493,7 +505,17 @@
               5 / 5 STARTERS SELECTED
             </span>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-600">Subs per whistle:</span>
+              <div class="inline-flex rounded-lg bg-white p-0.5 border border-slate-300">
+                <button type="button" onclick="setSubsPerRotation('auto')" id="drawerSubBtn_auto" class="px-2 py-1 rounded-md text-[11px] font-mono font-extrabold bg-red-600 text-white transition">Auto</button>
+                <button type="button" onclick="setSubsPerRotation(1)" id="drawerSubBtn_1" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition">1</button>
+                <button type="button" onclick="setSubsPerRotation(2)" id="drawerSubBtn_2" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition">2</button>
+                <button type="button" onclick="setSubsPerRotation(3)" id="drawerSubBtn_3" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition">3</button>
+                <button type="button" onclick="setSubsPerRotation('all')" id="drawerSubBtn_all" class="px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition">All Bench</button>
+              </div>
+            </div>
             <button onclick="autoPickBalancedStarters()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 border border-slate-300">
               Auto-Pick 5 Starters
             </button>
@@ -678,6 +700,7 @@
       half: 1,
       timeRemaining: 1200,      // 20:00 in seconds
       waveIntervalSec: 240,     // Default 4m (240s)
+      subsPerRotation: 'auto',  // 'auto' | 1 | 2 | 3 | 'all' (all available bench players at once)
       waveElapsedSec: 0,        // Time elapsed since last confirmed sub
       waveCount: 1,
       isRunning: false,
@@ -706,6 +729,7 @@
           half: state.half,
           timeRemaining: state.timeRemaining,
           waveIntervalSec: state.waveIntervalSec,
+          subsPerRotation: state.subsPerRotation,
           waveElapsedSec: state.waveElapsedSec,
           waveCount: state.waveCount,
           isMuted: state.isMuted,
@@ -732,6 +756,7 @@
           state.half = parsed.half || 1;
           state.timeRemaining = typeof parsed.timeRemaining === 'number' ? parsed.timeRemaining : 1200;
           state.waveIntervalSec = parsed.waveIntervalSec || 240;
+          state.subsPerRotation = parsed.subsPerRotation !== undefined ? parsed.subsPerRotation : 'auto';
           state.waveElapsedSec = parsed.waveElapsedSec || 0;
           state.waveCount = parsed.waveCount || 1;
           state.isMuted = !!parsed.isMuted;
@@ -886,7 +911,19 @@
     // =========================================================================
     // 4. DYNAMIC SMART ROTATION ENGINE (RULES-BASED + FULL 40M SIMULATION)
     // =========================================================================
-    function computeSmartWaveRecommendationsForSnapshot(snapshotPlayers, snapshotCourtIds, snapshotLockedIds, waveIntervalSec) {
+    function resolveDesiredSubsCount(subsSetting, maxSubsPossible, benchCount) {
+      if (maxSubsPossible <= 0) return 0;
+      if (subsSetting === 'all') {
+        return maxSubsPossible;
+      }
+      if (typeof subsSetting === 'number' && subsSetting >= 1) {
+        return Math.min(subsSetting, maxSubsPossible);
+      }
+      // 'auto' mode: 2 subs when 3+ players on bench, 1 sub when 1-2 on bench
+      return benchCount >= 3 ? Math.min(2, maxSubsPossible) : 1;
+    }
+
+    function computeSmartWaveRecommendationsForSnapshot(snapshotPlayers, snapshotCourtIds, snapshotLockedIds, waveIntervalSec, subsSetting = 'auto') {
       const activePlayers = snapshotPlayers.filter(p => p.active);
       const courtPlayers = activePlayers.filter(p => snapshotCourtIds.includes(p.id));
       const benchPlayers = activePlayers.filter(p => !snapshotCourtIds.includes(p.id));
@@ -901,7 +938,7 @@
       }
 
       const maxSubsPossible = Math.min(eligibleCourt.length, benchPlayers.length);
-      const desiredSubs = benchPlayers.length >= 3 ? Math.min(2, maxSubsPossible) : 1;
+      const desiredSubs = resolveDesiredSubsCount(subsSetting, maxSubsPossible, benchPlayers.length);
 
       const selectedOut = [];
       const selectedIn = [];
@@ -980,9 +1017,15 @@
         usedInIds.add(inCandidate.id);
       }
 
-      let reason = 'Balanced by lowest total minutes & pod structure';
+      const modePrefix = subsSetting === 'all'
+        ? `Batch sub (${selectedIn.length} at once)`
+        : typeof subsSetting === 'number'
+          ? `${selectedIn.length}-player wave`
+          : 'Auto-balanced';
+
+      let reason = `${modePrefix} • Lowest total minutes & pod structure`;
       if (selectedOut.some(p => p.pod === 1) || selectedIn.some(p => p.pod === 1)) {
-        reason = 'Includes Pod 1 Tall rotation + Pod 2/3 energy rotation';
+        reason = `${modePrefix} • Includes Pod 1 Tall + Pod 2/3 rotation`;
       }
 
       return { subOut: selectedOut, subIn: selectedIn, reason };
@@ -1025,7 +1068,8 @@
         state.players,
         state.courtIds,
         state.lockedIds,
-        state.waveIntervalSec
+        state.waveIntervalSec,
+        state.subsPerRotation
       );
     }
 
@@ -1171,7 +1215,8 @@
             simPlayers,
             simCourtIds,
             simLockedIds,
-            interval
+            interval,
+            state.subsPerRotation
           );
 
           const swapCount = Math.min(recs.subOut.length, recs.subIn.length);
@@ -1234,7 +1279,8 @@
               simPlayers,
               h2CourtIds,
               [], // Locks reset at halftime
-              interval
+              interval,
+              state.subsPerRotation
             );
             const swapCount = Math.min(h2Recs.subOut.length, h2Recs.subIn.length);
             for (let i = 0; i < swapCount; i++) {
@@ -1438,6 +1484,15 @@
       state.nowWhistlePlayedForWave = false;
       saveState();
       renderAll();
+    }
+
+    function setSubsPerRotation(val) {
+      state.subsPerRotation = val;
+      saveState();
+      renderAll();
+      if (!document.getElementById('rosterDrawer').classList.contains('hidden')) {
+        renderRosterDrawer();
+      }
     }
 
 
@@ -1795,6 +1850,15 @@
       document.getElementById('drawerActiveCount').textContent = `${activeList.length} ACTIVE PLAYERS`;
       document.getElementById('drawerStarterCount').textContent = `${starterList.length} / 5 STARTERS (${state.half === 1 ? '1ST HALF' : '2ND HALF'})`;
 
+      ['auto', 1, 2, 3, 'all'].forEach(val => {
+        const el = document.getElementById(`drawerSubBtn_${val}`);
+        if (el) {
+          el.className = state.subsPerRotation === val
+            ? 'px-2 py-1 rounded-md text-[11px] font-mono font-extrabold bg-red-600 text-white transition'
+            : 'px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+
       const container = document.getElementById('drawerPodsContainer');
       container.innerHTML = [1, 2, 3].map(podNum => {
         const meta = POD_META[podNum];
@@ -2004,6 +2068,15 @@
         el.className = state.waveIntervalSec === val
           ? 'px-2 py-1 rounded-md text-[11px] font-mono font-extrabold bg-red-600 text-white transition'
           : 'px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition';
+      });
+
+      ['auto', 1, 2, 3, 'all'].forEach(val => {
+        const el = document.getElementById(`subCountBtn_${val}`);
+        if (el) {
+          el.className = state.subsPerRotation === val
+            ? 'px-2 py-1 rounded-md text-[11px] font-mono font-extrabold bg-red-600 text-white transition'
+            : 'px-2 py-1 rounded-md text-[11px] font-mono font-bold text-slate-600 hover:text-slate-900 transition';
+        }
       });
 
       const activeCount = state.players.filter(p => p.active).length;
